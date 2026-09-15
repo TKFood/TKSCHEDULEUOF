@@ -21342,7 +21342,8 @@ namespace TKSCHEDULEUOF
                 AppendCellToRow(xmlDoc, Row, od, "MD006");
                 AppendCellToRow(xmlDoc, Row, od, "MD007");
                 AppendCellToRow(xmlDoc, Row, od, "MD008");
-                AppendCellToRow(xmlDoc, Row, od, "MD016");
+                AppendCellToRow(xmlDoc, Row, od, "MD016"); 
+                AppendCellToRow(xmlDoc, Row, od, "BOMMDUDF01");
 
                 rowCount++;
                 XmlNode DataGridS = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='BOMMD']/DataGrid");
