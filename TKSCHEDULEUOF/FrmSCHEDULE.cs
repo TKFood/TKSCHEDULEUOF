@@ -30311,7 +30311,7 @@ namespace TKSCHEDULEUOF
         {
             // 獲取待處理的資料表
             DataTable DT = FIND_UOF_BOMMJ();                       
-            UPDATE_BOMMJ_BOMMK_EXE("102021041", "BOM240200012", "04001");
+            //UPDATE_BOMMJ_BOMMK_EXE("102021041", "BOM240200012", "04001");
 
             // 使用 Null 條件運算符 (?. ) 進行簡潔的資料檢查
             if (DT?.Rows.Count >= 1)
