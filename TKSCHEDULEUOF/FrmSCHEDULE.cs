@@ -30311,7 +30311,7 @@ namespace TKSCHEDULEUOF
         {
             // 獲取待處理的資料表
             DataTable DT = FIND_UOF_BOMMJ();                       
-            //UPDATE_BOMMJ_BOMMK_EXE("3010110001", "BOM251200031", "04001");
+            UPDATE_BOMMJ_BOMMK_EXE("102021041", "BOM240200012", "04001");
 
             // 使用 Null 條件運算符 (?. ) 進行簡潔的資料檢查
             if (DT?.Rows.Count >= 1)
@@ -30476,7 +30476,8 @@ namespace TKSCHEDULEUOF
                                     [MD004], [MD005], [MD006], [MD007], [MD008], [MD009], [MD010], [MD011], [MD012], 
                                     [MD013], [MD014], [MD015], [MD016], [MD017], [MD018], [MD019], [MD020], [MD021], 
                                     [MD022], [MD023], [MD024], [MD025], [MD026], [MD027], [MD028], [MD029], [MD030], 
-                                    [MD031], [MD032], [MD033], [MD034], [MD035], [MD036], [MD037], [MD038]
+                                    [MD031], [MD032], [MD033], [MD034], [MD035], [MD036], [MD037], [MD038],
+                                    [UDF01]
                                 )
                                 SELECT 
                                     [BOMMK].[COMPANY], [BOMMK].[CREATOR], [BOMMK].[USR_GROUP], [BOMMK].[CREATE_DATE], 
@@ -30490,7 +30491,8 @@ namespace TKSCHEDULEUOF
                                     MK022 AS MD021, MK023 AS MD022, MK024 AS MD023, MK025 AS MD024, MK026 AS MD025, 
                                     MK027 AS MD026, MK028 AS MD027, MK029 AS MD028, '' AS MD029, '' AS MD030, 
                                     '' AS MD031, 'N' AS MD032, '' AS MD033, 0 AS MD034, MB002 AS MD035, MB003 AS MD036, 
-                                    '' AS MD037, 0 AS MD038
+                                    '' AS MD037, 0 AS MD038,
+                                   [BOMMK].[UDF01]
                                 FROM [TK].[dbo].[BOMMK]
                                 INNER JOIN [TK].[dbo].INVMB ON BOMMK.MK003 = INVMB.MB001
                                 WHERE MK001 = @MK001
