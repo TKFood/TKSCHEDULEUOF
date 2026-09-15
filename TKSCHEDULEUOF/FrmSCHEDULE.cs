@@ -21759,6 +21759,7 @@ namespace TKSCHEDULEUOF
                 AppendCellToRow(xmlDoc, Row, od, "MK006");
                 AppendCellToRow(xmlDoc, Row, od, "MK007");
                 AppendCellToRow(xmlDoc, Row, od, "MK008");
+                AppendCellToRow(xmlDoc, Row, od, "BOMMKUDF01");
 
                 rowscounts++;
 
