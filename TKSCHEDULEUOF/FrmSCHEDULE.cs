@@ -48,6 +48,16 @@ namespace TKSCHEDULEUOF
         // 20261023 解密後的連線字串快取
         private static readonly Dictionary<string, string> CONNSTR_CACHE = new Dictionary<string, string>();
         private static readonly object CONNSTR_LOCK = new object();
+        // 20261023 原本寫死在程式中的 UOF 人員設定，改由 App.config 的 appSettings 讀取
+        // App.config 沒設定或格式錯誤時，使用括號內的原本值，行為與修改前相同
+        private static readonly string UOF_SCH_USER_LINE1 = GETAPPSETTING_GUID("UOF_SCH_USER_LINE1", "0c98530a-b467-4cd4-a411-7279f1e04d0d"); // UOF行事曆-製一線
+        private static readonly string UOF_SCH_USER_LINE2 = GETAPPSETTING_GUID("UOF_SCH_USER_LINE2", "5ce0f554-8b80-4aed-afea-fcd224cecb81"); // UOF行事曆-製二線
+        private static readonly string UOF_SCH_USER_PACK = GETAPPSETTING_GUID("UOF_SCH_USER_PACK", "7774b96c-6762-45ef-b9d1-fcd718854e9f"); // UOF行事曆-包裝線
+        private static readonly string UOF_SCH_USER_HAND = GETAPPSETTING_GUID("UOF_SCH_USER_HAND", "88789ece-41d1-4b48-94f1-6ffab05b05f4"); // UOF行事曆-手工線
+        private static readonly string UOF_SCH_USER_PUR = GETAPPSETTING_GUID("UOF_SCH_USER_PUR", "701e642b-c4d5-43ce-8289-c7dffb7ba016"); // UOF行事曆-採購
+        private static readonly string UOF_SCH_USER_COP1 = GETAPPSETTING_GUID("UOF_SCH_USER_COP1", "4eda2bfc-bf4b-4df2-a39c-1cc46e68598a"); // UOF行事曆-訂單(SEARCHMANULINE6)
+        private static readonly string UOF_SCH_USER_COP2 = GETAPPSETTING_GUID("UOF_SCH_USER_COP2", "8e841f56-0a77-4b5c-9c7e-1fd05b089900"); // UOF行事曆-訂單(SEARCHMANULINE7)
+        private static readonly string UOF_GA1005_DEFAULT_NAME = GETAPPSETTING("UOF_GA1005_DEFAULT_NAME", "王嘩芝"); // 1005.雜項採購單 預設人員
         int TIMEOUT_LIMITS = 240;      
 
         //測試ID = "";
@@ -117,12 +127,10 @@ namespace TKSCHEDULEUOF
         decimal BASELIMITHRS3 = 0;
         decimal BASELIMITHRS9 = 0;
 
-        
         public FrmSCHEDULE()
         {
             InitializeComponent();
 
-           
         }
         private void FrmSCHEDULE_Load(object sender, EventArgs e)
         {
@@ -154,8 +162,6 @@ namespace TKSCHEDULEUOF
             timer6.Interval = 1000 * 60; // 1 分鐘
             timer6.Start();
         }
-
-        
 
         /// <summary>
         /// 每分鐘檢查1次，但每天指定時間執行1次
@@ -200,7 +206,6 @@ namespace TKSCHEDULEUOF
             string RUNDATE = DateTime.Now.DayOfWeek.ToString("d");//tmp2 = 4 
             string date = "1";
 
-
             // 20261023 改為：已過指定時間(容許時間窗內)且今天尚未執行，避免剛好錯過那一分鐘就整天沒跑
             if (SHOULD_RUN_DAILY(HHmm, ref lastRunDate_timer1))
             {
@@ -221,10 +226,6 @@ namespace TKSCHEDULEUOF
                     ADDTOUOFTB_EIP_SCH_MEMO_COP(DateTime.Now.ToString("yyyyMMdd"));
                 }, true);
                 
-                //UPDATEtb_COMPANYSTATUS1();
-                //UPDATEtb_COMPANYSTATUS2();
-                //UPDATEtb_COMPANYOWNER_ID();
-                //ADDtb_COMPANY();
             }
         }
         /// <summary>
@@ -279,7 +280,6 @@ namespace TKSCHEDULEUOF
                 NEWPUR_MOCTH_MOCTI();
             });
 
-
             // 轉入1004.總務修繕單
             // 存到 [TKGAFFAIRS].[dbo].[UOFGAFIXSNEW]
             //ADD_UOFGAFIXSNEW();
@@ -288,7 +288,6 @@ namespace TKSCHEDULEUOF
                 ADD_UOFGAFIXSNEW();
             });
 
-            // ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS(); 將ERP的品號匯入到TKMOC的生產說明中
             // 存到  [TKMOC].[dbo].[REPORTMOCBOMPROCESS]
             RUNJOB("ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS", () =>
             {
@@ -309,7 +308,6 @@ namespace TKSCHEDULEUOF
                 ADD_TKPUR_PURVERSIONSNUMS();
             });
 
-            //ADD_TKPUR_PURMODELSNUMS() 更新模具費
             //採購更新模具費
             RUNJOB("ADD_TKPUR_PURMODELSNUMS", () =>
             {
@@ -327,15 +325,7 @@ namespace TKSCHEDULEUOF
             //採購要自動依請購變更單來產生採購變購單
             //但是前題要先有該請購單的採購，而且採購變購單一次只能新增1張，避免饜照先後順序更改
 
-            try
-            {
-                //已產生請購變更單並確認，但未產生採購變更單時，補產生採購變更單
-                //不用，因為有發生「請購單變更單已確認，但是請購變更資料是錯誤的，就不用產生對應的採購變更單」
-                //NEWPURTEPURTF_ERP();
-            }
-            catch { }
-
-            //ERP客戶轉UOF表單-1001客戶基本資料表
+//ERP客戶轉UOF表單-1001客戶基本資料表
             //定時將ERP的新客戶資料，拋到UOF的「1001.客戶基本資料表」，產生客戶基本資料，含「信用額度」
             RUNJOB("ADD_UOF_COPMA_1001", () =>
             {
@@ -358,8 +348,6 @@ namespace TKSCHEDULEUOF
 
             //更新 工程品號基本資料檔
             //更新BOMMI
-            //當MI001 =MB001 AND MI004<> MB004
-            //MI001=MB001 AND MI002<> MB002
             RUNJOB("UPDATE_TK_BOMMI", () =>
             {
                 UPDATE_TK_BOMMI();
@@ -393,7 +381,6 @@ namespace TKSCHEDULEUOF
                 NEW_BOMMJ_BOMMK();
             });
 
-
             //轉出BOM表
             //送到UOF「BOM02.BOM表」的表單簽核        
             RUNJOB("NEW_BOMMC_BOMMD", () =>
@@ -408,7 +395,6 @@ namespace TKSCHEDULEUOF
                 NEW_TKRESEARCH_TK_UOF_DESIGN_1002();
             });
 
-
             //轉入13.研發類表單:1002.設計需求內容清單
             //存到  [TKRESEARCH].[dbo].[TK_UOF_RESEARCH_1002]
             RUNJOB("NEW_TKRESEARCH_TK_UOF_RESEARCH_1002", () =>
@@ -418,15 +404,8 @@ namespace TKSCHEDULEUOF
 
             //暫停不轉入總務的外掛
             //改轉入UOF表單 1005.雜項採購單中 
-            //NEWBUYITEM();
 
             //把UOF的1003.雜項請購單，在核成後，轉到UOF的 	1005.雜項採購單
-            //try
-            //{
-            //    //ADD_UOF_FORM_GRAFFIRS_1005();
-            //}
-            //catch { }
-
 
             //把UOF的1005.雜項採購單 ，在核成後
             //轉到 [TKGAFFAIRS].[dbo].[BUYITEMREPORTS] 當報表
@@ -434,8 +413,6 @@ namespace TKSCHEDULEUOF
             {
                 ADD_TKGAFFAIRS_BUYITEMREPORTS();
             });
-
-
 
             //品保 「1002.客訴異常處理單 」 轉到 「1001.客訴品質異常處理單」
             //需要「1002.客訴異常處理單」是成立的，且要生產部門持續改善的項目S
@@ -447,30 +424,14 @@ namespace TKSCHEDULEUOF
             ////停用
             ////MOCI02.製令單 
             ////將製令單，轉到UOF「MOCI02.製令單」做簽核
-            //try
-            //{
-            //    ADDUOFMOCTAMOCTB();
-            //}
-            //catch { }
 
             ////停用
             ////ASTI02.資產資料建立作業
             ////將ASTI02.資產資料建立作業 資料轉到UOF「ASTI02.資產資料建立作業」做簽核
             ////
-            //try
-            //{
-            //    ADDUOFASTMBASTMC();
-            //}
-            //catch { }
 
             ////停用
             ////ERP報價單
-            //try
-            //{
-            //    ADDCOPMACOPMBCOPMC();
-            //}
-            //catch { }
-
 
             //ERP請購單
             //將ERP的 請購資料，轉到UOF「PUR10.請購單申請」做簽核
@@ -480,7 +441,6 @@ namespace TKSCHEDULEUOF
 
             });
 
-
             //1001.門店督導表 
             //將UOF的「1001.門店督導表 」，到 [TKMK].[dbo].[TBSTORESCHECK]
             RUNJOB("ADDTKMKdboTBSTORESCHECK", () =>
@@ -489,25 +449,12 @@ namespace TKSCHEDULEUOF
 
             });
 
-
             //20230721 暫停
             ////心得訓練單
-            //try
-            //{
-            //    CHECKADDTOUOFFORMEDUCATION();
-            //}
-            //catch { }
 
             //20230721 暫停
             ////出差報告單 
-            //try
-            //{
-            //    CHECKADDTOUOFFORBUSINESSTRIPS();
-            //}
-            //catch { }
             
-           
-
             //採購單
             //轉到UOF「PUR40.採購單」做簽核
             RUNJOB("NEWPURTCPURTD", () =>
@@ -515,14 +462,12 @@ namespace TKSCHEDULEUOF
                 NEWPURTCPURTD();
             });
 
-
             //採購變更單
             //轉到UOF「PUR50.採購變更單 」做簽核
             RUNJOB("NEWPURTEPURTF", () =>
             {
                 NEWPURTEPURTF();
             });
-
 
             //採購核價單
             //轉到UOF「PUR30..採購核價單 」做簽核
@@ -534,12 +479,6 @@ namespace TKSCHEDULEUOF
             //20250117 停用
             ////轉入品保檢驗
             ////轉到 [TKQC].[dbo].[QCPURTH] 做記錄
-            //try
-            //{
-            //    ADDTKQCQCPURTH();
-            //}
-            //catch { }
-
 
             //轉品保UOF驗收表單
             //將進貨單轉到UOF「PURA0.進貨-進貨品質驗收單」做簽核
@@ -548,14 +487,12 @@ namespace TKSCHEDULEUOF
                 NEWPURTGPURTH();
             });
 
-
             //轉BOM表變更單
             //將BOM表轉到UOF「BOM10.BOM變更單」做簽核
             RUNJOB("NEWBOMTABOMTBBOMTC", () =>
             {
                 NEWBOMTABOMTBBOMTC();
             });
-
 
             //轉入品保的進貨檢驗單
             //存到[TKQC].[dbo].[UOFQCPURTGPURTH]做記錄
@@ -564,24 +501,12 @@ namespace TKSCHEDULEUOF
                 ADDTKQCUOFQCPURTGPURTH();
             });
 
-
             //A11A客供入料單同進貨單跑進貨驗收流程
             //轉到UOF「PURA1.客供進貨-進貨品質驗收單」做簽核
             RUNJOB("ADDUOFQCINVTAINVTB", () =>
             {
                 ADDUOFQCINVTAINVTB();
             });
-
-            //try
-            //{
-            //    ADDCOPTECOPTF();
-            //    ADDCOPTECOPTF();
-            //}
-            //catch { }
-
-
-
-            //UPDATE_TB_WKF_TASK_TASK_RESULT();
 
         }
 
@@ -670,16 +595,9 @@ namespace TKSCHEDULEUOF
                     ADD_ERP_INVMB_TO_UOF_9001();
                 }, true);
 
-                try
-                {
-                    //UOF-採購及變更單作廢
-                    //UPDATE_UOF_NOT_APPROVED_PURTC_PURTE();
-                }
-                catch { }
 
                 RUNJOB("UPDATE_PURTA_PURTB_TB039", () =>
                 {
-                    //當請購單的數量=0，手動結案
                     UPDATE_PURTA_PURTB_TB039();
                 }, true);
 
@@ -833,10 +751,6 @@ namespace TKSCHEDULEUOF
                 UPDATE_PURTH_QC_CHECKS();
             });
        
-           
-
-            //TEST
-            //MessageBox.Show($"執行任務: {DateTime.Now}");
         }
         /// <summary>
         /// 每1小時執行
@@ -883,7 +797,7 @@ namespace TKSCHEDULEUOF
             {
                 //把UOF的1003.雜項請購單，在核單後，轉到UOF的 	1005.雜項採購單
                 //將請購單，分品項都各自建立1張採購單給總務
-                string DEFAUL_NAME = "王嘩芝";
+                string DEFAUL_NAME = UOF_GA1005_DEFAULT_NAME; // 20261023 改由 App.config 設定
                 ADD_UOF_FORM_GRAFFIRS_1005_GG004_ALL(DEFAUL_NAME);
 
             });
@@ -958,15 +872,6 @@ namespace TKSCHEDULEUOF
             // 20261023 改為：已過指定時間(容許時間窗內)且今天尚未執行
             if (SHOULD_RUN_DAILY(HHmm, ref lastRunDate_timer6))
             {                
-                try
-                {
-                    //轉入資料來客-X:\kldatabase.db
-                    //要指定來客記錄的db的磁碟-X:\kldatabase.db
-                    //X=\\192.168.1.101\Users\Administrator\AppData\Roaming\CounterServerData
-
-                    //ADDTKMKt_visitors();
-                }
-                catch { }
             }
 
             // 20261023 移除 Thread.Sleep(60000)：會卡住 UI 執行緒 1 分鐘，連帶延誤其他 Timer
@@ -995,6 +900,32 @@ namespace TKSCHEDULEUOF
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// 20261023 讀取 App.config appSettings，沒設定時回傳預設值
+        /// </summary>
+        private static string GETAPPSETTING(string key, string defaultValue)
+        {
+            try
+            {
+                string value = ConfigurationManager.AppSettings[key];
+                return string.IsNullOrWhiteSpace(value) ? defaultValue : value.Trim();
+            }
+            catch
+            {
+                return defaultValue;
+            }
+        }
+
+        /// <summary>
+        /// 20261023 讀取 App.config 的 GUID 設定；格式不是 GUID 時回傳預設值(避免設定錯誤被組進 SQL)
+        /// </summary>
+        private static string GETAPPSETTING_GUID(string key, string defaultValue)
+        {
+            string value = GETAPPSETTING(key, defaultValue);
+            Guid g;
+            return Guid.TryParse(value, out g) ? value : defaultValue;
         }
 
         /// <summary>
@@ -1132,12 +1063,13 @@ namespace TKSCHEDULEUOF
 
                 return 0;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHBASELIMITHRS", exLog);
                 return 0;
             }
         }
-
 
         public string SEARCHFORM_UOF_VERSION_ID(string formName)
         {
@@ -1172,12 +1104,13 @@ namespace TKSCHEDULEUOF
 
                 return "";
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHFORM_UOF_VERSION_ID", exLog);
                 return "";
             }
         }
-
 
         public void ADDTOUOFTB_EIP_SCH_MEMO_MOC(string Sday)
         {
@@ -1193,7 +1126,6 @@ namespace TKSCHEDULEUOF
                 // SQL Conn & Tran
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                
-
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
                     sqlConn.Open();
@@ -1203,10 +1135,10 @@ namespace TKSCHEDULEUOF
                         {
                             // 刪除資料
                             string[] users = {
-                                "7774b96c-6762-45ef-b9d1-fcd718854e9f",
-                                "5ce0f554-8b80-4aed-afea-fcd224cecb81",
-                                "0c98530a-b467-4cd4-a411-7279f1e04d0d",
-                                "88789ece-41d1-4b48-94f1-6ffab05b05f4"
+                                UOF_SCH_USER_PACK,
+                                UOF_SCH_USER_LINE2,
+                                UOF_SCH_USER_LINE1,
+                                UOF_SCH_USER_HAND
                             };
 
                             string deleteSql = "DELETE FROM [UOF].[dbo].[TB_EIP_SCH_MEMO] WHERE CONVERT(NVARCHAR,[START_TIME],112) >= @Sday AND [CREATE_USER] = @User";
@@ -1233,16 +1165,18 @@ namespace TKSCHEDULEUOF
                         }
                         catch (Exception ex)
                         {
+                            // 20261023 錯誤寫入 Log
+                            WRITELOG("ADDTOUOFTB_EIP_SCH_MEMO_MOC", ex);
                             tran.Rollback();
-                            //throw new Exception("UOF MEMO 交易失敗：" + ex.Message);
                         }
                     }
                 }
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDTOUOFTB_EIP_SCH_MEMO_MOC", ex);
                 // 可用 Log 寫入錯誤 ex.ToString()
-               // Console.WriteLine($"發生錯誤：{ex.Message}");
             }
         }
         private void InsertToUOF_TB_EIP_SCH_MEMO(DataTable table, SqlConnection conn, SqlTransaction tran)
@@ -1295,7 +1229,7 @@ namespace TKSCHEDULEUOF
                                         FROM (
                                             SELECT 
                                                 CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '0c98530a-b467-4cd4-a411-7279f1e04d0d' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_LINE1 + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU]+'-'+CONVERT(NVARCHAR,CONVERT(DECIMAL(14,2),SUM([BAR])))+'桶數/每日可做{1}桶 ' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1305,7 +1239,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU]+'---'+CONVERT(NVARCHAR,CONVERT(DECIMAL(14,2),SUM([BAR])))+'桶數/每日可做{1}桶 ' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '0c98530a-b467-4cd4-a411-7279f1e04d0d' AS [OWNER],
+                                                '" + UOF_SCH_USER_LINE1 + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1320,7 +1254,7 @@ namespace TKSCHEDULEUOF
 
                                             SELECT 
                                                 CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '5ce0f554-8b80-4aed-afea-fcd224cecb81' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_LINE2 + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU]+'-'+CONVERT(NVARCHAR,CONVERT(DECIMAL(14,2),SUM([BAR])))+'桶數/每日可做{2}桶 ' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1330,7 +1264,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU]+'---'+CONVERT(NVARCHAR,CONVERT(DECIMAL(14,2),SUM([BAR])))+'桶數/每日可做{2}桶 ' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '5ce0f554-8b80-4aed-afea-fcd224cecb81' AS [OWNER],
+                                                '" + UOF_SCH_USER_LINE2 + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1353,8 +1287,10 @@ namespace TKSCHEDULEUOF
 
                                         return ds1;
                                     }
-                                    catch
+                                    catch (Exception exLog)
                                     {
+                                        // 20261023 錯誤寫入 Log
+                                        WRITELOG("SEARCHMANULINE", exLog);
                                         return new DataSet();
                                     }
                                 }
@@ -1376,7 +1312,7 @@ namespace TKSCHEDULEUOF
                                         SELECT [CREATE_TIME],[CREATE_USER],[DESCRIPTION],[END_TIME],[MEMO_GUID],[PERSONAL_TYPE],[REPEAT_GUID],[START_TIME],[SUBJECT],[REMINDER_GUID],[ALL_DAY],[OWNER],[UID],[ICS_GUID]
                                         FROM (
                                             SELECT CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '7774b96c-6762-45ef-b9d1-fcd718854e9f' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_PACK + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU]+'-總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([PACKAGE]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1386,7 +1322,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU]+'--總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([PACKAGE]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '7774b96c-6762-45ef-b9d1-fcd718854e9f' AS [OWNER],
+                                                '" + UOF_SCH_USER_PACK + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1399,7 +1335,7 @@ namespace TKSCHEDULEUOF
                                             UNION
 
                                             SELECT CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '0c98530a-b467-4cd4-a411-7279f1e04d0d' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_LINE1 + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU]+'-總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1409,7 +1345,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU]+'--總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '0c98530a-b467-4cd4-a411-7279f1e04d0d' AS [OWNER],
+                                                '" + UOF_SCH_USER_LINE1 + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1422,7 +1358,7 @@ namespace TKSCHEDULEUOF
                                             UNION
 
                                             SELECT CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '5ce0f554-8b80-4aed-afea-fcd224cecb81' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_LINE2 + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU]+'-總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1432,7 +1368,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU]+'--總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '5ce0f554-8b80-4aed-afea-fcd224cecb81' AS [OWNER],
+                                                '" + UOF_SCH_USER_LINE2 + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1445,7 +1381,7 @@ namespace TKSCHEDULEUOF
                                             UNION
 
                                             SELECT CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '88789ece-41d1-4b48-94f1-6ffab05b05f4' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_HAND + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU]+'-總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1455,7 +1391,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU]+'--總工時-'+CONVERT(nvarchar,SUM(CONVERT(DECIMAL(12,2),ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))))+'小時 ' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '88789ece-41d1-4b48-94f1-6ffab05b05f4' AS [OWNER],
+                                                '" + UOF_SCH_USER_HAND + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1478,12 +1414,13 @@ namespace TKSCHEDULEUOF
 
                 return ds2;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHMANULINE2", exLog);
                 return new DataSet();
             }
         }
-
 
         //包裝線、製一線、製二線、手工線的稼動率
         public DataSet SEARCHMANULINE3(string Sday)
@@ -1503,7 +1440,7 @@ namespace TKSCHEDULEUOF
                                             [START_TIME],[SUBJECT],[REMINDER_GUID],[ALL_DAY],[OWNER],[UID],[ICS_GUID]
                                         FROM (
                                             SELECT CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                                '7774b96c-6762-45ef-b9d1-fcd718854e9f' AS [CREATE_USER],
+                                                '" + UOF_SCH_USER_PACK + @"' AS [CREATE_USER],
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([PACKAGE]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{4}*100)) + '%' AS [DESCRIPTION],
                                                 CONVERT(NVARCHAR,[MANUDATE],112) AS [END_TIME],
                                                 NEWID() AS [MEMO_GUID],
@@ -1513,7 +1450,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([PACKAGE]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{4}*100)) + '%' AS [SUBJECT],
                                                 NULL AS [REMINDER_GUID],
                                                 '1' AS [ALL_DAY],
-                                                '7774b96c-6762-45ef-b9d1-fcd718854e9f' AS [OWNER],
+                                                '" + UOF_SCH_USER_PACK + @"' AS [OWNER],
                                                 NULL AS [UID],
                                                 NULL AS [ICS_GUID]
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1527,7 +1464,7 @@ namespace TKSCHEDULEUOF
                                             UNION
 
                                             SELECT CONVERT(varchar(100),GETDATE(),21),
-                                                '0c98530a-b467-4cd4-a411-7279f1e04d0d',
+                                                '" + UOF_SCH_USER_LINE1 + @"',
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{1}*100)) + '%',
                                                 CONVERT(NVARCHAR,[MANUDATE],112),
                                                 NEWID(),
@@ -1537,7 +1474,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{1}*100)) + '%',
                                                 NULL,
                                                 '1',
-                                                '0c98530a-b467-4cd4-a411-7279f1e04d0d',
+                                                '" + UOF_SCH_USER_LINE1 + @"',
                                                 NULL,
                                                 NULL
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1551,7 +1488,7 @@ namespace TKSCHEDULEUOF
                                             UNION
 
                                             SELECT CONVERT(varchar(100),GETDATE(),21),
-                                                '5ce0f554-8b80-4aed-afea-fcd224cecb81',
+                                                '" + UOF_SCH_USER_LINE2 + @"',
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{2}*100)) + '%',
                                                 CONVERT(NVARCHAR,[MANUDATE],112),
                                                 NEWID(),
@@ -1561,7 +1498,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{2}*100)) + '%',
                                                 NULL,
                                                 '1',
-                                                '5ce0f554-8b80-4aed-afea-fcd224cecb81',
+                                                '" + UOF_SCH_USER_LINE2 + @"',
                                                 NULL,
                                                 NULL
                                             FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1575,7 +1512,7 @@ namespace TKSCHEDULEUOF
                                             UNION
 
                                             SELECT CONVERT(varchar(100),GETDATE(),21),
-                                                '88789ece-41d1-4b48-94f1-6ffab05b05f4',
+                                                '" + UOF_SCH_USER_HAND + @"',
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{3}*100)) + '%',
                                                 CONVERT(NVARCHAR,[MANUDATE],112),
                                                 NEWID(),
@@ -1585,7 +1522,7 @@ namespace TKSCHEDULEUOF
                                                 [MOCMANULINE].[MANU] + '-稼動率-' + CONVERT(nvarchar, CONVERT(DECIMAL(12,2), SUM(ISNULL(ROUND(([NUM]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))/{3}*100)) + '%',
                                                 NULL,
                                                 '1',
-                                                '88789ece-41d1-4b48-94f1-6ffab05b05f4',
+                                                '" + UOF_SCH_USER_HAND + @"',
                                                 NULL,
                                                 NULL
                                         ) AS TEMP
@@ -1602,12 +1539,13 @@ namespace TKSCHEDULEUOF
 
                 return ds3;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHMANULINE3", exLog);
                 return new DataSet();
             }
         }
-
 
         //包裝線、製一線、製二線、手工線的明細
         public DataSet SEARCHMANULINE4(string Sday)
@@ -1628,7 +1566,7 @@ namespace TKSCHEDULEUOF
                                 FROM (
                                     SELECT 
                                         CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                        '7774b96c-6762-45ef-b9d1-fcd718854e9f' AS [CREATE_USER],
+                                        '" + UOF_SCH_USER_PACK + @"' AS [CREATE_USER],
                                         [MOCMANULINE].[MANU] + [MOCMANULINE].[COPTD001] + '-' + [MOCMANULINE].[COPTD002] + '-' + [MOCMANULINE].[COPTD003] + '-' + INVMB.[MB002] + ' ' +
                                         CONVERT(NVARCHAR,CONVERT(INT,ROUND([MOCMANULINE].[BOX],0))) + ' 箱 ' +
                                         CONVERT(NVARCHAR,CONVERT(INT,[MOCMANULINE].[PACKAGE])) + INVMB.MB004 + '-' +
@@ -1644,7 +1582,7 @@ namespace TKSCHEDULEUOF
                                         CONVERT(nvarchar,CONVERT(DECIMAL(12,2),ISNULL(ROUND(([PACKAGE]/NULLIF([PREINVMBMANU].TIMES,1)),0),0))) + '小時' AS [SUBJECT],
                                         NULL AS [REMINDER_GUID],
                                         '1' AS [ALL_DAY],
-                                        '7774b96c-6762-45ef-b9d1-fcd718854e9f' AS [OWNER],
+                                        '" + UOF_SCH_USER_PACK + @"' AS [OWNER],
                                         NULL AS [UID],
                                         NULL AS [ICS_GUID]
                                     FROM [TKMOC].[dbo].[MOCMANULINE], [TK].dbo.INVMB
@@ -1658,7 +1596,7 @@ namespace TKSCHEDULEUOF
                                     -- 以下省略，請依你的原始SQL邏輯依序加入 UNION 其他部分，並將日期條件都改用 @Sday 參數
 
                                     SELECT CONVERT(varchar(100),GETDATE(),21) AS [CREATE_TIME],
-                                        '88789ece-41d1-4b48-94f1-6ffab05b05f4' AS [CREATE_USER],
+                                        '" + UOF_SCH_USER_HAND + @"' AS [CREATE_USER],
                                         '手工線' + TA001 + '-' + TA002 + TA034 + CONVERT(NVARCHAR,CONVERT(INT,TA015)) + TA007 AS [DESCRIPTION],
                                         CONVERT(NVARCHAR,TA003,112) AS [END_TIME],
                                         NEWID() AS [MEMO_GUID],
@@ -1668,7 +1606,7 @@ namespace TKSCHEDULEUOF
                                         '手工線' + TA001 + '-' + TA002 + TA034 + CONVERT(NVARCHAR,CONVERT(INT,TA015)) + TA007 AS [SUBJECT],
                                         NULL AS [REMINDER_GUID],
                                         '1' AS [ALL_DAY],
-                                        '88789ece-41d1-4b48-94f1-6ffab05b05f4' AS [OWNER],
+                                        '" + UOF_SCH_USER_HAND + @"' AS [OWNER],
                                         NULL AS [UID],
                                         NULL AS [ICS_GUID]
                                     FROM [TK].dbo.MOCTA
@@ -1694,12 +1632,13 @@ namespace TKSCHEDULEUOF
 
                 return ds4;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHMANULINE4", exLog);
                 return new DataSet();
             }
         }
-
 
         public void ADDTOUOFTB_EIP_SCH_MEMO_PUR(string Sday)
         {
@@ -1719,7 +1658,8 @@ namespace TKSCHEDULEUOF
                     using (SqlCommand cmd = new SqlCommand("DELETE FROM [UOF].[dbo].[TB_EIP_SCH_MEMO] WHERE CONVERT(NVARCHAR,[START_TIME],112) >= @Sday AND [CREATE_USER] = @CreateUser", sqlConn))
                     {
                         cmd.Parameters.AddWithValue("@Sday", Sday);
-                        cmd.Parameters.AddWithValue("@CreateUser", "4eda2bfc-bf4b-4df2-a39c-1cc46e68598a");
+                        // 20261023 修正：原本誤用訂單帳號(4eda2bfc)刪除，造成採購行事曆只增不刪；改用採購帳號(與 SEARCHMANULINE5 寫入的 CREATE_USER 相同)
+                        cmd.Parameters.AddWithValue("@CreateUser", UOF_SCH_USER_PUR);
                         cmd.ExecuteNonQuery();
                     }
 
@@ -1768,7 +1708,7 @@ namespace TKSCHEDULEUOF
                     string query = @"
                                 SELECT 
                                     CONVERT(varchar(100), GETDATE(), 21) AS CREATE_TIME,
-                                    '701e642b-c4d5-43ce-8289-c7dffb7ba016' AS CREATE_USER,
+                                    '" + UOF_SCH_USER_PUR + @"' AS CREATE_USER,
                                     TD005 + '-' + CONVERT(NVARCHAR, (TD008 - TD015)) + ' ' + TD009 AS DESCRIPTION,
                                     CAST(SWITCHOFFSET(CAST(CONVERT(datetime, TD012, 112) AS datetimeoffset), '+08:00') AS datetimeoffset) AS END_TIME,
                                     CONVERT(NVARCHAR(36), NEWID()) AS MEMO_GUID,
@@ -1778,7 +1718,7 @@ namespace TKSCHEDULEUOF
                                     TD005 + '-' + CONVERT(NVARCHAR, (TD008 - TD015)) + ' ' + TD009 AS SUBJECT,
                                     NULL AS REMINDER_GUID,
                                     CAST('1' AS bit)  AS ALL_DAY,
-                                    '701e642b-c4d5-43ce-8289-c7dffb7ba016' AS OWNER,
+                                    '" + UOF_SCH_USER_PUR + @"' AS OWNER,
                                     NULL AS UID,
                                     NULL AS ICS_GUID
                                 FROM [TK].[dbo].[PURTD] WITH (NOLOCK)
@@ -1799,8 +1739,10 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHMANULINE5", exLog);
                 // 可加上Log
             }
 
@@ -1826,7 +1768,7 @@ namespace TKSCHEDULEUOF
                     using (SqlCommand cmd = new SqlCommand("DELETE FROM [UOF].[dbo].[TB_EIP_SCH_MEMO] WHERE CONVERT(NVARCHAR,[START_TIME],112) >= @Sday AND [CREATE_USER] = @CreateUser", sqlConn))
                     {
                         cmd.Parameters.AddWithValue("@Sday", sDate);
-                        cmd.Parameters.AddWithValue("@CreateUser", "4eda2bfc-bf4b-4df2-a39c-1cc46e68598a");
+                        cmd.Parameters.AddWithValue("@CreateUser", UOF_SCH_USER_COP1);
                         cmd.ExecuteNonQuery();
                     }
 
@@ -1877,7 +1819,7 @@ namespace TKSCHEDULEUOF
                     using (SqlCommand cmd = new SqlCommand("DELETE FROM [UOF].[dbo].[TB_EIP_SCH_MEMO] WHERE CONVERT(NVARCHAR,[START_TIME],112) >= @Sday AND [CREATE_USER] = @CreateUser", sqlConn))
                     {
                         cmd.Parameters.AddWithValue("@Sday", sDate);
-                        cmd.Parameters.AddWithValue("@CreateUser", "8e841f56-0a77-4b5c-9c7e-1fd05b089900");
+                        cmd.Parameters.AddWithValue("@CreateUser", UOF_SCH_USER_COP2);
                         cmd.ExecuteNonQuery();
                     }
 
@@ -1912,8 +1854,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-
         //訂單-國內
         public DataSet SEARCHMANULINE6(string Sday)
         {
@@ -1931,7 +1871,7 @@ namespace TKSCHEDULEUOF
                 sbSql.AppendFormat(@"
                                     SELECT 
                                         CONVERT(varchar(100), GETDATE(), 21) AS [CREATE_TIME],
-                                        '4eda2bfc-bf4b-4df2-a39c-1cc46e68598a' AS [CREATE_USER],
+                                        '" + UOF_SCH_USER_COP1 + @"' AS [CREATE_USER],
                                         TC053 + '-' + TD005 + '-' + CONVERT(NVARCHAR, CONVERT(INT, (TD008 - TD009))) + ' (' + TD010 + ') 贈品' + CONVERT(NVARCHAR, CONVERT(INT, (TD024 - TD025))) + ' (' + TD010 + ')' AS [DESCRIPTION],
                                         CONVERT(datetime, [TD013], 112) AS [END_TIME],
                                         CONVERT(NVARCHAR(36), NEWID()) AS [MEMO_GUID],
@@ -1941,7 +1881,7 @@ namespace TKSCHEDULEUOF
                                         TC053 + '-' + TD005 + '-' + CONVERT(NVARCHAR, CONVERT(INT, (TD008 - TD009))) + ' (' + TD010 + ') 贈品' + CONVERT(NVARCHAR, CONVERT(INT, (TD024 - TD025))) + ' (' + TD010 + ')' AS [SUBJECT],
                                         NULL AS [REMINDER_GUID],
                                         CAST('1' AS bit)  AS ALL_DAY,
-                                        '4eda2bfc-bf4b-4df2-a39c-1cc46e68598a' AS [OWNER],
+                                        '" + UOF_SCH_USER_COP1 + @"' AS [OWNER],
                                         NULL AS [UID],
                                         NULL AS [ICS_GUID]
                                     FROM [TK].[dbo].[COPTC], [TK].[dbo].[COPTD], [TK].dbo.INVMB
@@ -1962,8 +1902,10 @@ namespace TKSCHEDULEUOF
 
                 return ds6;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHMANULINE6", exLog);
                 return ds6;
             }
             finally
@@ -1972,7 +1914,6 @@ namespace TKSCHEDULEUOF
                     sqlConn.Close();
             }
         }
-
 
         public DataSet SEARCHMANULINE7(string Sday)
         {
@@ -1989,7 +1930,7 @@ namespace TKSCHEDULEUOF
                 sbSql.AppendFormat(@"
                                     SELECT 
                                         CONVERT(varchar(100), GETDATE(), 21) AS [CREATE_TIME],
-                                        '8e841f56-0a77-4b5c-9c7e-1fd05b089900' AS [CREATE_USER],
+                                        '" + UOF_SCH_USER_COP2 + @"' AS [CREATE_USER],
                                         TC053 + '-' + TD005 + '-' + CONVERT(NVARCHAR, CONVERT(INT, (TD008 - TD009))) + ' (' + TD010 + ') 贈品' + CONVERT(NVARCHAR, CONVERT(INT, (TD024 - TD025))) + ' (' + TD010 + ')' AS [DESCRIPTION],
                                         CAST(SWITCHOFFSET(CAST(CONVERT(datetime, [TD013], 112) AS datetimeoffset), '+08:00') AS datetimeoffset) AS [END_TIME],
                                         CONVERT(NVARCHAR(36), NEWID()) AS [MEMO_GUID],
@@ -1999,7 +1940,7 @@ namespace TKSCHEDULEUOF
                                         TC053 + '-' + TD005 + '-' + CONVERT(NVARCHAR, CONVERT(INT, (TD008 - TD009))) + ' (' + TD010 + ') 贈品' + CONVERT(NVARCHAR, CONVERT(INT, (TD024 - TD025))) + ' (' + TD010 + ')' AS [SUBJECT],
                                         NULL AS [REMINDER_GUID],
                                          CAST('1' AS bit)  AS ALL_DAY,
-                                        '8e841f56-0a77-4b5c-9c7e-1fd05b089900' AS [OWNER],
+                                        '" + UOF_SCH_USER_COP2 + @"' AS [OWNER],
                                         NULL AS [UID],
                                         NULL AS [ICS_GUID]
                                     FROM [TK].[dbo].[COPTC], [TK].[dbo].[COPTD], [TK].dbo.INVMB
@@ -2020,8 +1961,10 @@ namespace TKSCHEDULEUOF
 
                 return ds7;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHMANULINE7", exLog);
                 return ds7;
             }
             finally
@@ -2031,521 +1974,7 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-        public DataSet SEARCHMANULINE8(string Sday)
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-
-                sbSql.AppendFormat(@"
-                                    SELECT 
-                                        CONVERT(varchar(100), GETDATE(), 21) AS [CREATE_TIME],
-                                        'e6a83ac9-5ab4-4c5b-af50-1936a694ffe8' AS [CREATE_USER],
-                                        TC053 + '-' + TD005 + '-' + CONVERT(NVARCHAR, CONVERT(INT, (TD008 - TD009))) + ' (' + TD010 + ') 贈品' + CONVERT(NVARCHAR, CONVERT(INT, (TD024 - TD025))) + ' (' + TD010 + ')' AS [DESCRIPTION],
-                                        CONVERT(NVARCHAR, [TD013], 112) AS [END_TIME],
-                                        NEWID() AS [MEMO_GUID],
-                                        'Display' AS [PERSONAL_TYPE],
-                                        NULL AS [REPEAT_GUID],
-                                        CONVERT(NVARCHAR, [TD013], 112) AS [START_TIME],
-                                        TC053 + '-' + TD005 + '-' + CONVERT(NVARCHAR, CONVERT(INT, (TD008 - TD009))) + ' (' + TD010 + ') 贈品' + CONVERT(NVARCHAR, CONVERT(INT, (TD024 - TD025))) + ' (' + TD010 + ')' AS [SUBJECT],
-                                        NULL AS [REMINDER_GUID],
-                                        '1' AS [ALL_DAY],
-                                        'e6a83ac9-5ab4-4c5b-af50-1936a694ffe8' AS [OWNER],
-                                        NULL AS [UID],
-                                        NULL AS [ICS_GUID]
-                                    FROM [TK].[dbo].[COPTC], [TK].[dbo].[COPTD], [TK].dbo.INVMB
-                                    WHERE TC001 = TD001 AND TC002 = TD002
-                                        AND TD004 = MB001
-                                        AND TD016 = 'N'
-                                        AND TD001 IN ('A224', 'A225', 'A226', 'A228')
-                                        AND TD013 >= '{0}'
-                                    ORDER BY TD013, TC001, TC002
-                                    ", Sday);
-
-                adapter8 = new SqlDataAdapter(sbSql.ToString(), sqlConn);
-
-                sqlCmdBuilder8 = new SqlCommandBuilder(adapter8);
-                sqlConn.Open();
-                ds8.Clear();
-                adapter8.Fill(ds8, "ds8");
-
-                return ds8;
-            }
-            catch
-            {
-                return ds8;
-            }
-            finally
-            {
-                if (sqlConn != null && sqlConn.State == ConnectionState.Open)
-                    sqlConn.Close();
-            }
-        }
-
-
-        //public void UPDATEtb_COMPANYSTATUS1()
-        //{
-        //    DataSet dsCOMPA = SERACHCOMPA();
-
-        //    if (dsCOMPA.Tables[0].Rows.Count == 0)
-        //        return;
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1();
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            sqlConn.Open();
-        //            using (SqlTransaction tran = sqlConn.BeginTransaction())
-        //            {
-        //                try
-        //                {
-        //                    // 建立 IN 條件用的參數清單
-        //                    List<string> erpNos = dsCOMPA.Tables[0].AsEnumerable()
-        //                        .Select(r => r.Field<string>("MA001"))
-        //                        .Where(s => !string.IsNullOrEmpty(s))
-        //                        .ToList();
-
-        //                    if (erpNos.Count == 0)
-        //                        return;
-
-        //                    // 用參數化建立 IN 子句
-        //                    var paramNames = erpNos.Select((s, i) => "@erpNo" + i).ToList();
-        //                    string inClause = string.Join(",", paramNames);
-
-        //                    string sql = $"UPDATE [HJ_BM_DB].[dbo].[tb_COMPANY] SET [STATUS] = '1' WHERE [ERPNO] IN ({inClause})";
-
-        //                    using (SqlCommand cmd = new SqlCommand(sql, sqlConn, tran))
-        //                    {
-        //                        for (int i = 0; i < erpNos.Count; i++)
-        //                        {
-        //                            cmd.Parameters.AddWithValue(paramNames[i], erpNos[i]);
-        //                        }
-
-        //                        int result = cmd.ExecuteNonQuery();
-
-        //                        if (result == 0)
-        //                        {
-        //                            tran.Rollback();
-        //                        }
-        //                        else
-        //                        {
-        //                            tran.Commit();
-        //                        }
-        //                    }
-        //                }
-        //                catch
-        //                {
-        //                    tran.Rollback();
-        //                    throw;
-        //                }
-        //            }
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        // 可視情況記錄日誌或拋出例外
-        //        // throw new Exception("更新公司狀態失敗: " + ex.Message, ex);
-        //    }
-        //}
-
-        //public DataSet SERACHCOMPA()
-        //{
-        //    DataSet ds = new DataSet();
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1();
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            sqlConn.Open();
-
-        //            string sql = @"
-        //                        SELECT MA001
-        //                        FROM [TK].dbo.COPMA
-        //                        WHERE ISNULL(UDF01, '') <> 'Y'
-        //                          AND MA001 IN (SELECT ERPNO FROM [192.168.1.223].[HJ_BM_DB].[dbo].[tb_COMPANY] WHERE ISNULL(ERPNO, '') <> '')
-        //                          AND MA001 IN (SELECT ERPNO FROM [192.168.1.223].[HJ_BM_DB].[dbo].[tb_COMPANY] WHERE ISNULL(ERPNO, '') <> '' AND [STATUS] = '2')
-        //                    ";
-
-        //            using (SqlDataAdapter adapter = new SqlDataAdapter(sql, sqlConn))
-        //            {
-        //                adapter.Fill(ds, "ds");
-        //            }
-        //        }
-        //    }
-        //    catch
-        //    {
-        //        // 可視情況記錄錯誤
-        //    }
-
-        //    return ds;
-        //}
-
-
-
-        //public void UPDATEtb_COMPANYSTATUS2()
-        //{
-        //    DataSet dsCOMPASTOP = SERACHCOMPASTOP();
-
-        //    if (dsCOMPASTOP.Tables.Count == 0 || dsCOMPASTOP.Tables[0].Rows.Count == 0)
-        //        return;
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1();
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            sqlConn.Open();
-        //            using (SqlTransaction tran = sqlConn.BeginTransaction())
-        //            {
-        //                using (SqlCommand cmd = new SqlCommand())
-        //                {
-        //                    cmd.Connection = sqlConn;
-        //                    cmd.Transaction = tran;
-        //                    cmd.CommandTimeout = 60;
-        //                    cmd.CommandText = "UPDATE [HJ_BM_DB].[dbo].[tb_COMPANY] SET [STATUS] = '2' WHERE [ERPNO] = @ERPNO";
-
-        //                    SqlParameter param = cmd.Parameters.Add("@ERPNO", SqlDbType.NVarChar, 50);
-
-        //                    foreach (DataRow dr in dsCOMPASTOP.Tables[0].Rows)
-        //                    {
-        //                        param.Value = dr["MA001"].ToString();
-        //                        cmd.ExecuteNonQuery();
-        //                    }
-        //                }
-        //                tran.Commit();
-        //            }
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        // 可加入錯誤處理或紀錄 ex.Message
-        //        // ex: Log.Error(ex);
-        //    }
-        //}
-
-
-
-        //public DataSet SERACHCOMPASTOP()
-        //{
-        //    DataSet ds = new DataSet();
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1(); // 用 new 建立類別實體
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-        //        // 資料庫使用者密碼解密
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            string sql = @"
-        //                        SELECT MA001
-        //                        FROM [TK].dbo.COPMA
-        //                        WHERE UDF01 = 'Y'
-        //                        AND MA001 IN (
-        //                            SELECT [ERPNO] 
-        //                            FROM [192.168.1.223].[HJ_BM_DB].[dbo].[tb_COMPANY] 
-        //                            WHERE ISNULL([ERPNO],'') <> ''
-        //                        )
-        //                        AND MA001 IN (
-        //                            SELECT [ERPNO] 
-        //                            FROM [192.168.1.223].[HJ_BM_DB].[dbo].[tb_COMPANY] 
-        //                            WHERE ISNULL([ERPNO],'') <> '' AND [STATUS] = '1'
-        //                        )";
-
-        //            using (SqlDataAdapter adapter = new SqlDataAdapter(sql, sqlConn))
-        //            {
-        //                sqlConn.Open();
-        //                adapter.Fill(ds, "ds");
-        //            }
-        //        }
-        //    }
-        //    catch
-        //    {
-        //        // 這裡可以考慮紀錄錯誤訊息
-        //    }
-
-        //    return ds;
-        //}
-
-
-        //public void ADDtb_COMPANY()
-        //{
-        //    DataSet dsCOPMA = SERACHdsCOPMA();
-        //    if (dsCOPMA.Tables.Count == 0 || dsCOPMA.Tables[0].Rows.Count == 0)
-        //        return;
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1();
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            sqlConn.Open();
-        //            using (SqlTransaction tran = sqlConn.BeginTransaction())
-        //            {
-        //                using (SqlCommand cmd = new SqlCommand())
-        //                {
-        //                    cmd.Connection = sqlConn;
-        //                    cmd.Transaction = tran;
-        //                    cmd.CommandTimeout = 60;
-
-        //                    StringBuilder sbSql = new StringBuilder();
-
-        //                    foreach (DataRow dr in dsCOPMA.Tables[0].Rows)
-        //                    {
-        //                        sbSql.AppendLine(@"
-        //                                        INSERT INTO [HJ_BM_DB].[dbo].[tb_COMPANY]
-        //                                        ([COMPANY_NAME],[ERPNO],[TAX_NUMBER],[PHONE],[FAX],[COUNTRY],[CITY],[TOWN],[ADDRESS],[OVERSEAS_ADDR]
-        //                                        ,[EMAIL],[WEBSITE],[FACEBOOK],[INDUSTRY],[TURNOVER],[WORKER_NUMBER],[EST_DATE],[PARENT_ID],[UPDATE_DATETIME],[CREATE_DATETIME]
-        //                                        ,[CREATE_USER_ID],[UPDATE_USER_ID],[NOTE],[OWNER_ID],[LAST_CONTACT_DATE],[STATUS])
-        //                                        VALUES
-        //                                        (@COMPANY_NAME,@ERPNO,@TAX_NUMBER,@PHONE,@FAX,@COUNTRY,@CITY,@TOWN,@ADDRESS,@OVERSEAS_ADDR,
-        //                                        @EMAIL,@WEBSITE,@FACEBOOK,@INDUSTRY,@TURNOVER,@WORKER_NUMBER,@EST_DATE,NULL,@UPDATE_DATETIME,@CREATE_DATETIME,
-        //                                        @CREATE_USER_ID,@UPDATE_USER_ID,@NOTE,@OWNER_ID,@LAST_CONTACT_DATE,@STATUS);");
-
-        //                        cmd.Parameters.Clear();
-        //                        cmd.Parameters.AddWithValue("@COMPANY_NAME", dr["COMPANY_NAME"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@ERPNO", dr["ERPNO"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@TAX_NUMBER", dr["TAX_NUMBER"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@PHONE", dr["PHONE"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@FAX", dr["FAX"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@COUNTRY", dr["COUNTRY"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@CITY", dr["CITY"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@TOWN", dr["TOWN"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@ADDRESS", dr["ADDRESS"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@OVERSEAS_ADDR", dr["OVERSEAS_ADDR"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@EMAIL", dr["EMAIL"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@WEBSITE", dr["WEBSITE"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@FACEBOOK", dr["FACEBOOK"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@INDUSTRY", dr["INDUSTRY"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@TURNOVER", dr["TURNOVER"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@WORKER_NUMBER", dr["WORKER_NUMBER"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@EST_DATE", dr["EST_DATE"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@UPDATE_DATETIME", dr["UPDATE_DATETIME"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@CREATE_DATETIME", dr["CREATE_DATETIME"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@CREATE_USER_ID", dr["CREATE_USER_ID"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@UPDATE_USER_ID", dr["UPDATE_USER_ID"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@NOTE", dr["NOTE"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@OWNER_ID", dr["OWNER_ID"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@LAST_CONTACT_DATE", dr["LAST_CONTACT_DATE"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@STATUS", dr["STATUS"] ?? DBNull.Value);
-
-        //                        cmd.CommandText = sbSql.ToString();
-        //                        sbSql.Clear();
-
-        //                        cmd.ExecuteNonQuery();
-        //                    }
-
-        //                    tran.Commit();
-        //                }
-        //            }
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        // 可記錄錯誤 ex.Message
-        //        // 也可視需求 throw;
-        //    }
-        //}
-
-        //public void UPDATEtb_COMPANYOWNER_ID()
-        //{
-        //    DataSet dsCOMPAMA016 = SERACHCOMPAMA016();
-
-        //    if (dsCOMPAMA016.Tables.Count == 0 || dsCOMPAMA016.Tables[0].Rows.Count == 0)
-        //        return;
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1();
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            sqlConn.Open();
-        //            using (SqlTransaction tran = sqlConn.BeginTransaction())
-        //            {
-        //                using (SqlCommand cmd = new SqlCommand())
-        //                {
-        //                    cmd.Connection = sqlConn;
-        //                    cmd.Transaction = tran;
-        //                    cmd.CommandTimeout = 60;
-
-        //                    StringBuilder sbSql = new StringBuilder();
-
-        //                    foreach (DataRow dr in dsCOMPAMA016.Tables[0].Rows)
-        //                    {
-        //                        sbSql.AppendLine("UPDATE [HJ_BM_DB].[dbo].[tb_COMPANY] SET [OWNER_ID] = @OWNER_ID WHERE [ERPNO] = @ERPNO;");
-
-        //                        cmd.Parameters.Clear();
-        //                        cmd.Parameters.AddWithValue("@OWNER_ID", dr["USER_ID"] ?? DBNull.Value);
-        //                        cmd.Parameters.AddWithValue("@ERPNO", dr["ERPNO"] ?? DBNull.Value);
-
-        //                        cmd.CommandText = sbSql.ToString();
-        //                        sbSql.Clear();
-
-        //                        cmd.ExecuteNonQuery();
-        //                    }
-
-        //                    tran.Commit();
-        //                }
-        //            }
-        //        }
-        //    }
-        //    catch
-        //    {
-        //        // 可加入錯誤處理或記錄
-        //    }
-        //}
-
-
-        //public DataSet SERACHCOMPAMA016()
-        //{
-        //    DataSet ds = new DataSet();
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1(); // 用new建立類別實體
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-        //        // 資料庫使用者密碼解密
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            string sql = @"
-        //                        SELECT c.[ERPNO], c.[OWNER_ID], m.MA001, m.MA016, u.[USER_ACCOUNT], u.[USER_ID]
-        //                        FROM [192.168.1.223].[HJ_BM_DB].[dbo].[tb_COMPANY] c
-        //                        INNER JOIN [TK].dbo.COPMA m ON m.MA001 = c.ERPNO
-        //                        LEFT JOIN [192.168.1.223].[HJ_BM_DB].[dbo].[tb_USER] u ON u.USER_ACCOUNT = m.MA016
-        //                        WHERE ISNULL(m.MA016,'') <> ''
-        //                            AND c.OWNER_ID <> u.USER_ID
-        //                        ";
-
-        //            using (SqlDataAdapter adapter = new SqlDataAdapter(sql, sqlConn))
-        //            {
-        //                sqlConn.Open();
-        //                adapter.Fill(ds, "ds");
-        //            }
-        //        }
-        //    }
-        //    catch
-        //    {
-        //        // 可加入錯誤處理或紀錄
-        //    }
-
-        //    return ds;
-        //}
-
-
-        //public DataSet SERACHdsCOPMA()
-        //{
-        //    DataSet ds = new DataSet();
-
-        //    try
-        //    {
-        //        Class1 TKID = new Class1();//用new建立類別實體
-        //        SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-        //        //資料庫使用者密碼解密
-        //        sqlsb.Password = TKID.Decryption(sqlsb.Password);
-        //        sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-        //        using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-        //        {
-        //            string sql = @"
-        //                        SELECT 
-        //                            MA002 AS [COMPANY_NAME],
-        //                            MA001 AS [ERPNO],
-        //                            MA010 AS [TAX_NUMBER],
-        //                            MA006 AS [PHONE],
-        //                            MA008 AS [FAX],
-        //                            'Taiwan (台灣)' AS [COUNTRY],
-        //                            '' AS [CITY],
-        //                            '' AS [TOWN],
-        //                            '' AS [ADDRESS],
-        //                            '' AS [OVERSEAS_ADDR],
-        //                            MA009 AS [EMAIL],
-        //                            '' AS [WEBSITE],
-        //                            '' AS [FACEBOOK],
-        //                            '' AS [INDUSTRY],
-        //                            '0' AS [TURNOVER],
-        //                            '0' AS [WORKER_NUMBER],
-        //                            '' AS [EST_DATE],
-        //                            '' AS [PARENT_ID],
-        //                            CONVERT(nvarchar, GETDATE(), 111) AS [UPDATE_DATETIME],
-        //                            CONVERT(nvarchar, GETDATE(), 111) AS [CREATE_DATETIME],
-        //                            [USER_ID] AS [CREATE_USER_ID],
-        //                            [USER_ID] AS [UPDATE_USER_ID],
-        //                            '' AS [NOTE],
-        //                            [USER_ID] AS [OWNER_ID],
-        //                            '' AS [LAST_CONTACT_DATE],
-        //                            '1' AS [STATUS]
-        //                        FROM [TK].dbo.COPMA
-        //                        LEFT JOIN [192.168.1.223].[HJ_BM_DB].[dbo].[tb_USER] 
-        //                            ON [tb_USER].[USER_ACCOUNT] = MA016
-        //                        WHERE MA001 NOT IN (
-        //                            SELECT [ERPNO] FROM [192.168.1.223].[HJ_BM_DB].[dbo].[tb_COMPANY] 
-        //                            WHERE ISNULL([ERPNO], '') <> ''
-        //                        )
-        //                        AND MA001 NOT LIKE '1%'
-        //                        AND MA001 NOT LIKE '299%'
-        //                        AND MA001 NOT LIKE '399%'
-        //                        AND MA001 NOT LIKE '4%'
-        //                        AND MA001 NOT LIKE '5%'
-        //                        AND MA001 NOT LIKE '6%'
-        //                        AND MA001 NOT LIKE '7%'
-        //                        AND MA001 NOT LIKE '910%'
-        //                        AND MA001 NOT LIKE '990%'
-        //                    ";
-
-        //            using (SqlDataAdapter adapter = new SqlDataAdapter(sql, sqlConn))
-        //            {
-        //                sqlConn.Open();
-        //                adapter.Fill(ds, "ds");
-        //            }
-        //        }
-        //    }
-        //    catch
-        //    {
-        //        // 可加錯誤處理
-        //    }
-
-        //    return ds;
-        //}
-
-
-        /// <summary>
+/// <summary>
         /// 轉入ERP的請購單到UOF簽核
         /// </summary>
         /// <param name="TA001"></param>
@@ -2743,7 +2172,6 @@ namespace TKSCHEDULEUOF
                 value = cellfieldValue;
             }
            
-
             XmlElement cell = xmlDoc.CreateElement("Cell");
             cell.SetAttribute("fieldId", fid);
             cell.SetAttribute("fieldValue", value);
@@ -2769,7 +2197,6 @@ namespace TKSCHEDULEUOF
                 value = cellfieldValue;
             }
 
-
             XmlElement cell = xmlDoc.CreateElement("Cell");
             cell.SetAttribute("fieldId", fid);
             cell.SetAttribute("fieldValue", value);
@@ -2786,41 +2213,7 @@ namespace TKSCHEDULEUOF
             row.AppendChild(cell);
         }
 
-        public void ADDTACK(XmlElement Form)
-        {
-            //Ede.Uof.WKF.Utility.TaskUtilityUCO taskUCO = new Ede.Uof.WKF.Utility.TaskUtilityUCO();
-
-            //string result = taskUCO.WebService_CreateTask(Form.OuterXml);
-
-            //XElement resultXE = XElement.Parse(result);
-
-            //string status = "";
-            //string formNBR = "";
-            //string error = "";
-
-            //if (resultXE.Element("Status").Value == "1")
-            //{
-            //    status = "起單成功!";
-            //    formNBR = resultXE.Element("FormNumber").Value;
-            //    NEWTASK_ID = formNBR;
-
-            //    //Logger.Write("TEST", status + formNBR);
-
-            //}
-            //else
-            //{
-            //    status = "起單失敗!";
-            //    error = resultXE.Element("Exception").Element("Message").Value;
-
-            //    //Logger.Write("TEST", status + error + "\r\n" + Form.OuterXml);
-
-            //    throw new Exception(status + error + "\r\n" + Form.OuterXml);
-
-            //}
-        }
-
-
-        public DataTable SEARCHPURTAPURTB(string TA001, string TA002)
+public DataTable SEARCHPURTAPURTB(string TA001, string TA002)
         {
             DataTable dt = new DataTable();
 
@@ -2888,12 +2281,13 @@ namespace TKSCHEDULEUOF
 
                 return dt.Rows.Count > 0 ? dt : null;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTAPURTB", exLog);
                 return null;
             }
         }
-
 
         /// <summary>
         /// ERP中，找出要送UOF簽核的請購單
@@ -2937,8 +2331,9 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDTOUOFPURTAB", ex);
                 // 建議可加入 log 紀錄錯誤訊息
-                //Console.WriteLine("ADDTOUOFPURTAB 發生錯誤：" + ex.Message);
             }
             finally
             {
@@ -2966,7 +2361,6 @@ namespace TKSCHEDULEUOF
             using (SqlConnection conn = new SqlConnection(BuildDecryptedConnection("dberp")))
             {
                 int result = ExecuteSqlWithTransaction(conn, sql.ToString());
-                //Console.WriteLine("更新筆數：" + result.ToString());
             }
         }
         /// <summary>
@@ -2999,6 +2393,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("ExecuteSqlWithTransaction", ex);
                     if (tran != null)
                         tran.Rollback();
 
@@ -3055,839 +2451,14 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFDEP", ex);
                 // log ex if needed
                 return null;
             }
         }
 
-        /// <summary>
-        /// ERP訂單轉到UOF簽核
-        /// 取消不用了，因為改用生管做訂單協調
-        /// </summary>
-        public void ADDCOPTCCOPTD()
-        {
-            //try
-            //{
-            //    string connStr = BuildDecryptedConnection("dberp");
-            //    using (SqlConnection sqlConn = new SqlConnection(connStr))
-            //    {
-            //        string sql = @"
-            //                        SELECT TC001, TC002
-            //                        FROM [TK].dbo.COPTC
-            //                        WHERE TC027 = 'N' AND UDF02 IN ('Y','y')
-            //                        ORDER BY TC001, TC002
-            //                        ";
-
-            //        using (SqlDataAdapter adapter = new SqlDataAdapter(sql, sqlConn))
-            //        {
-            //            DataSet ds = new DataSet();
-            //            sqlConn.Open();
-            //            adapter.Fill(ds);
-
-            //            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-            //            {
-            //                foreach (DataRow dr in ds.Tables[0].Rows)
-            //                {
-            //                    string tc001 = dr["TC001"].ToString().Trim();
-            //                    string tc002 = dr["TC002"].ToString().Trim();
-            //                    ADDTB_WKF_EXTERNAL_TASK_COPTCCOPTD(tc001, tc002);
-            //                }
-            //            }
-            //        }
-            //    }
-            //}
-            //catch (Exception ex)
-            //{
-            //    // TODO: log exception or handle error
-            //    throw; // 建議不要悶聲吞氣，至少記錄錯誤
-            //}
-
-            //UPDATECOPTCUDF02();
-        }
-
-
-        public void ADDTB_WKF_EXTERNAL_TASK_COPTCCOPTD(string TC001, string TC002)
-        {
-            DataTable DT = SEARCHCOPTCCOPTD(TC001, TC002);
-            DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["TC006"].ToString());
-
-            string account = DT.Rows[0]["TC006"].ToString();
-            string groupId = DT.Rows[0]["GROUP_ID"].ToString();
-            string jobTitleId = DT.Rows[0]["TITLE_ID"].ToString();
-            string fillerName = DT.Rows[0]["NAME"].ToString();
-            string fillerUserGuid = DT.Rows[0]["USER_GUID"].ToString();
-
-            string BA = DT.Rows[0]["BA"].ToString();
-            string BANAME = DT.Rows[0]["BANAME"].ToString();
-            string BA_USER_GUID = DT.Rows[0]["BA_USER_GUID"].ToString();
-
-            string DEPNAME = DTUPFDEP.Rows[0]["DEPNAME"].ToString();
-            string DEPNO = DTUPFDEP.Rows[0]["DEPNO"].ToString();
-
-            string EXTERNAL_FORM_NBR = DT.Rows[0]["TC001"].ToString().Trim() + DT.Rows[0]["TC002"].ToString().Trim();
-
-            // 找表單版本 ID
-            string COPID = SEARCHFORM_UOF_VERSION_ID("COP10.訂單");
-
-            // 建立 XML
-            XmlDocument xmlDoc = new XmlDocument();
-            XmlElement form = xmlDoc.CreateElement("Form");
-            if (!string.IsNullOrEmpty(COPID)) form.SetAttribute("formVersionId", COPID);
-            form.SetAttribute("urgentLevel", "2");
-            xmlDoc.AppendChild(form);
-
-            // 建立 Applicant 節點（用共用方法）
-            XmlElement applicant = CreateApplicant(xmlDoc, account, groupId, jobTitleId);
-            form.AppendChild(applicant);
-
-            // 建立 Comment 節點
-            XmlElement comment = xmlDoc.CreateElement("Comment");
-            comment.InnerText = "申請者意見";
-            applicant.AppendChild(comment);
-
-            // 建立 FormFieldValue 節點
-            XmlElement formFieldValue = xmlDoc.CreateElement("FormFieldValue");
-            form.AppendChild(formFieldValue);
-
-            // 後續可用 AddFieldItem 新增欄位
-            // AddFieldItem(xmlDoc, formFieldValue, "欄位名", "欄位值", fillerName, fillerUserGuid, account, [可選參數]);
-
-            // 假設 AddFieldItem 方法簽名是：
-            // AddFieldItem(XmlDocument doc, XmlElement parentNode, string fieldId, string fieldValue, string fillerName, string fillerUserGuid, string fillerAccount, string realValue = "", string fillSiteId = "")
-
-            // 建立欄位資料
-            //(XmlDocument xmlDoc, XmlElement parent, string fieldId, string fieldValue, string fillerName, string fillerUserGuid, string fillerAccount, string realValue = "", string customValue = "")
-            AddFieldItem(xmlDoc, formFieldValue, "ID", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC001", DT.Rows[0]["TC001"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC002", DT.Rows[0]["TC002"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "COPTCUDF01", COPTCUDF01, fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC003", DT.Rows[0]["TC003"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC004", DT.Rows[0]["TC004"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC053", DT.Rows[0]["TC053"].ToString(), fillerName, fillerUserGuid, account);
-
-            //建立userset
-            var xElement = new XElement(
-                  new XElement("UserSet",
-                      new XElement("Element", new XAttribute("type", "user"),
-                          new XElement("userId", fillerUserGuid)
-                          )
-                          )
-                        );
-
-            //TC006 表單編號	
-            //TC006 特殊組合字串和 realValue
-            string tc006Value = DT.Rows[0]["NAME"].ToString() + "(" + DT.Rows[0]["TC006"].ToString() + ")";
-            string tc006RealValue = xElement.ToString();
-            AddFieldItem(xmlDoc, formFieldValue, "TC006", tc006Value, fillerName, fillerUserGuid, account, tc006RealValue);
-            // MV002 簡單字串
-            AddFieldItem(xmlDoc, formFieldValue, "MV002", DT.Rows[0]["NAME"].ToString(), fillerName, fillerUserGuid, account);
-
-            //建立userset
-            var xElement_BA = new XElement(
-                  new XElement("UserSet",
-                      new XElement("Element", new XAttribute("type", "user"),
-                          new XElement("userId", BA_USER_GUID)
-                          )
-                          )
-                        );
-
-            //建立節點FieldItem
-            AddFieldItem(xmlDoc, formFieldValue, "BA", BANAME + "(" + BA + ")", fillerName, fillerUserGuid, account, xElement_BA.ToString());
-            AddFieldItem(xmlDoc, formFieldValue, "BANAME", BANAME, fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC015", DT.Rows[0]["TC015"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC008", DT.Rows[0]["TC008"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC009", DT.Rows[0]["TC009"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC045", DT.Rows[0]["TC045"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC029", DT.Rows[0]["TC029"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC030", DT.Rows[0]["TC030"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC041", DT.Rows[0]["TC041"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC016", DT.Rows[0]["NEWTC016"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC124", DT.Rows[0]["TC124"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC031", DT.Rows[0]["TC031"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC043", DT.Rows[0]["TC043"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC044", DT.Rows[0]["TC044"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC046", DT.Rows[0]["TC046"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC018", DT.Rows[0]["TC018"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC010", DT.Rows[0]["TC010"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC012", DT.Rows[0]["TC012"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC035", DT.Rows[0]["TC035"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC054", DT.Rows[0]["TC054"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC055", DT.Rows[0]["TC055"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC065", DT.Rows[0]["TC065"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC042", DT.Rows[0]["TC042"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC014", DT.Rows[0]["TC014"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC019", DT.Rows[0]["TC019"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC032", DT.Rows[0]["TC032"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC033", DT.Rows[0]["TC033"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC039", DT.Rows[0]["TC039"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC121", DT.Rows[0]["NEWTC016"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC094", DT.Rows[0]["TC094"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC063", DT.Rows[0]["TC063"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC115", DT.Rows[0]["TC115"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "TC116", DT.Rows[0]["TC116"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "MOC", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, formFieldValue, "PUR", "", fillerName, fillerUserGuid, account);
-            
-            AddFieldItem(xmlDoc, formFieldValue, "DETAILS", "", fillerName, fillerUserGuid, account);
-            XmlElement dataGrid = xmlDoc.CreateElement("DataGrid");
-            XmlNode detailsNode = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='DETAILS']");
-            detailsNode.AppendChild(dataGrid);
-            int rowIndex = 0;
-
-            foreach (DataRow od in DT.Rows)
-            {
-                XmlElement row = xmlDoc.CreateElement("Row");
-                row.SetAttribute("order", rowIndex.ToString());
-
-                AppendCellToRow(xmlDoc, row, od, "TB004");
-                AppendCellToRow(xmlDoc, row, od, "TB005");
-                AppendCellToRow(xmlDoc, row, od, "TB006");
-                AppendCellToRow(xmlDoc, row, od, "TB007");
-                AppendCellToRow(xmlDoc, row, od, "TB009");
-                AppendCellToRow(xmlDoc, row, od, "SUMLA011");
-                AppendCellToRow(xmlDoc, row, od, "TB011");
-                AppendCellToRow(xmlDoc, row, od, "TB010");
-                AppendCellToRow(xmlDoc, row, od, "MA002");
-                AppendCellToRow(xmlDoc, row, od, "TB012");
-                AppendCellToRow(xmlDoc, row, od, "LASTTB");
-                AppendCellToRow(xmlDoc, row, od, "LASTTH");
-
-                dataGrid.AppendChild(row);
-                rowIndex++;
-            }
-
-
-            ////用ADDTACK，直接啟動起單
-            //ADDTACK(Form);
-
-            //ADD TO DB
-            //string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
-
-            //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-            //sqlConn = new SqlConnection(connectionString);
-
-            //20210902密
-            // 解密連線字串
-            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-            // 建立連線
-            string connectionString = sqlsb.ConnectionString;
-
-            StringBuilder queryString = new StringBuilder();
-            queryString.AppendFormat(@"
-                                        INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
-                                        (EXTERNAL_TASK_ID, FORM_INFO, STATUS, EXTERNAL_FORM_NBR)
-                                        VALUES (NEWID(), @XML, 2, @FormNbr)
-                                    ");
-
-            try
-            {
-                using (SqlConnection connection = new SqlConnection(connectionString))
-                using (SqlCommand command = new SqlCommand(queryString.ToString(), connection))
-                {
-                    command.Parameters.Add("@XML", SqlDbType.NVarChar).Value = form.OuterXml;
-                    command.Parameters.Add("@FormNbr", SqlDbType.NVarChar).Value = EXTERNAL_FORM_NBR;
-
-                    connection.Open();
-                    int count = command.ExecuteNonQuery();
-                    // 可根據 count 判斷是否成功插入
-                }
-            }
-            catch (Exception ex)
-            {
-                // 建議補上紀錄錯誤或印出訊息
-                Console.WriteLine("資料寫入失敗：" + ex.Message);
-            }
-
-        }
-
-
-        public void UPDATE_COPTC_UDF02()
-        {
-            StringBuilder sql = new StringBuilder();
-
-            sql.AppendLine(@"
-                            UPDATE [TK].dbo.COPTC 
-                            SET UDF02 = 'UOF'
-                            WHERE TC027 = 'N' AND UDF02 IN ('Y','y')
-                            ");
-
-            using (SqlConnection conn = new SqlConnection(BuildDecryptedConnection("dberp")))
-            {
-                int result = ExecuteSqlWithTransaction(conn, sql.ToString());
-                // 可加上 log 或訊息輸出
-                // Console.WriteLine("更新筆數：" + result);
-            }
-        }
-
-        public DataTable SEARCHCOPTCCOPTD(string TC001, string TC002)
-        {
-            DataTable dtResult = new DataTable();
-
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-                {
-                    StringBuilder sbSql = new StringBuilder();
-
-                    sbSql.Append(@"
-                                SELECT 
-                                    COMPANY,CREATOR,USR_GROUP,CREATE_DATE,MODIFIER,MODI_DATE,FLAG,CREATE_TIME,MODI_TIME,TRANS_TYPE,TRANS_NAME,
-                                    sync_date,sync_time,sync_mark,sync_count,DataUser,DataGroup,
-                                    TC001,TC002,TC003,TC004,TC005,TC006,TC007,TC008,TC009,TC010,
-                                    TC011,TC012,TC013,TC014,TC015,TC016,TC017,TC018,TC019,TC020,
-                                    TC021,TC022,TC023,TC024,TC025,TC026,TC027,TC028,TC029,TC030,
-                                    TC031,TC032,TC033,TC034,TC035,TC036,TC037,TC038,TC039,TC040,
-                                    TC041,TC042,TC043,TC044,TC045,TC046,TC047,TC048,TC049,TC050,
-                                    TC051,TC052,TC053,TC054,TC055,TC056,TC057,TC058,TC059,TC060,
-                                    TC061,TC062,TC063,TC064,TC065,TC066,TC067,TC068,TC069,TC070,
-                                    TC071,TC072,TC073,TC074,TC075,TC076,TC077,TC078,TC079,TC080,
-                                    TC081,TC082,TC083,TC084,TC085,TC086,TC087,TC088,TC089,TC090,
-                                    TC091,TC092,TC093,TC094,TC095,TC096,TC097,TC098,TC099,TC100,
-                                    TC101,TC102,TC103,TC104,TC105,TC106,TC107,TC108,TC109,TC110,
-                                    TC111,TC112,TC113,TC114,TC115,TC116,TC117,TC118,TC119,TC120,
-                                    TC121,TC122,TC123,TC124,TC125,TC126,TC127,TC128,TC129,TC130,
-                                    TC131,TC132,TC133,TC134,TC135,TC136,TC137,TC138,TC139,TC140,
-                                    TC141,TC142,TC143,TC144,TC145,TC146,
-                                    UDF01,UDF02,UDF03,UDF04,UDF05,UDF06,UDF07,UDF08,UDF09,UDF10,
-                                    TD001,TD002,TD003,TD004,TD005,TD006,TD007,TD008,TD009,TD010,
-                                    TD011,TD012,TD013,TD014,TD015,TD016,TD017,TD018,TD019,TD020,
-                                    TD021,TD022,TD023,TD024,TD025,TD026,TD027,TD028,TD029,TD030,
-                                    TD031,TD032,TD033,TD034,TD035,TD036,TD037,TD038,TD039,TD040,
-                                    TD041,TD042,TD043,TD044,TD045,TD046,TD047,TD048,TD049,TD050,
-                                    TD051,TD052,TD053,TD054,TD055,TD056,TD057,TD058,TD059,TD060,
-                                    TD061,TD062,TD063,TD064,TD065,TD066,TD067,TD068,TD069,TD070,
-                                    TD071,TD072,TD073,TD074,TD075,TD076,TD077,TD078,TD079,TD080,
-                                    TD081,TD082,TD083,TD084,TD085,TD086,TD087,TD088,TD089,TD090,
-                                    TD091,TD092,TD093,TD094,TD095,TD096,TD097,TD098,TD099,TD100,
-                                    TD101,TD102,TD103,TD104,TD105,TD106,TD107,TD108,TD109,TD110,
-                                    TD111,TD112,TD113,
-                                    COPTDUDF01,COPTDUDF02,COPTDUDF03,COPTDUDF04,COPTDUDF05,COPTDUDF06,COPTDUDF07,COPTDUDF08,COPTDUDF09,COPTDUDF10,TD200,
-                                    USER_GUID,NAME,
-                                    (SELECT TOP 1 GROUP_ID FROM [192.168.1.223].[UOF].[dbo].[TB_EB_EMPL_DEP] WHERE USER_GUID=TEMP.USER_GUID) AS GROUP_ID,
-                                    (SELECT TOP 1 TITLE_ID FROM [192.168.1.223].[UOF].[dbo].[TB_EB_EMPL_DEP] WHERE USER_GUID=TEMP.USER_GUID) AS TITLE_ID,
-                                    MA002,
-                                    CASE WHEN TC016='1' THEN '1.應稅內含'  
-                                         WHEN TC016='2' THEN '2.應稅外加'  
-                                         WHEN TC016='3' THEN '3.零稅率'  
-                                         WHEN TC016='4' THEN '4.免稅'  
-                                         WHEN TC016='9' THEN '9.不計稅'  
-                                         ELSE '' END AS NEWTC016,
-                                    CASE WHEN TC121='1' THEN '1.二聯式' 
-                                         WHEN TC121='2' THEN '2.三聯式' 
-                                         WHEN TC121='3' THEN '3.二聯式收銀機發票' 
-                                         WHEN TC121='4' THEN '4.三聯式收銀機發票' 
-                                         WHEN TC121='5' THEN '5.電子計算機發票' 
-                                         WHEN TC121='6' THEN '6.免用統一發票' 
-                                         WHEN TC121='7' THEN '7.電子發票' 
-                                         ELSE '' END AS NEWTC121,
-                                    BA,
-                                    BANAME,
-                                    (SELECT TOP 1 USER_GUID FROM [192.168.1.223].[UOF].[dbo].[TB_EB_USER] WHERE ACCOUNT=BA COLLATE Chinese_Taiwan_Stroke_BIN) AS BA_USER_GUID
-                                FROM 
-                                (
-                                    SELECT 
-                                        COPTC.COMPANY,COPTC.CREATOR,COPTC.USR_GROUP,COPTC.CREATE_DATE,COPTC.MODIFIER,COPTC.MODI_DATE,COPTC.FLAG,COPTC.CREATE_TIME,COPTC.MODI_TIME,COPTC.TRANS_TYPE,COPTC.TRANS_NAME,
-                                        COPTC.sync_date,COPTC.sync_time,COPTC.sync_mark,COPTC.sync_count,COPTC.DataUser,COPTC.DataGroup,
-                                        COPTC.TC001,COPTC.TC002,COPTC.TC003,COPTC.TC004,COPTC.TC005,COPTC.TC006,COPTC.TC007,COPTC.TC008,COPTC.TC009,COPTC.TC010,
-                                        COPTC.TC011,COPTC.TC012,COPTC.TC013,COPTC.TC014,COPTC.TC015,COPTC.TC016,COPTC.TC017,COPTC.TC018,COPTC.TC019,COPTC.TC020,
-                                        COPTC.TC021,COPTC.TC022,COPTC.TC023,COPTC.TC024,COPTC.TC025,COPTC.TC026,COPTC.TC027,COPTC.TC028,COPTC.TC029,COPTC.TC030,
-                                        COPTC.TC031,COPTC.TC032,COPTC.TC033,COPTC.TC034,COPTC.TC035,COPTC.TC036,COPTC.TC037,COPTC.TC038,COPTC.TC039,COPTC.TC040,
-                                        COPTC.TC041,COPTC.TC042,COPTC.TC043,COPTC.TC044,COPTC.TC045,COPTC.TC046,COPTC.TC047,COPTC.TC048,COPTC.TC049,COPTC.TC050,
-                                        COPTC.TC051,COPTC.TC052,COPTC.TC053,COPTC.TC054,COPTC.TC055,COPTC.TC056,COPTC.TC057,COPTC.TC058,COPTC.TC059,COPTC.TC060,
-                                        COPTC.TC061,COPTC.TC062,COPTC.TC063,COPTC.TC064,COPTC.TC065,COPTC.TC066,COPTC.TC067,COPTC.TC068,COPTC.TC069,COPTC.TC070,
-                                        COPTC.TC071,COPTC.TC072,COPTC.TC073,COPTC.TC074,COPTC.TC075,COPTC.TC076,COPTC.TC077,COPTC.TC078,COPTC.TC079,COPTC.TC080,
-                                        COPTC.TC081,COPTC.TC082,COPTC.TC083,COPTC.TC084,COPTC.TC085,COPTC.TC086,COPTC.TC087,COPTC.TC088,COPTC.TC089,COPTC.TC090,
-                                        COPTC.TC091,COPTC.TC092,COPTC.TC093,COPTC.TC094,COPTC.TC095,COPTC.TC096,COPTC.TC097,COPTC.TC098,COPTC.TC099,COPTC.TC100,
-                                        COPTC.TC101,COPTC.TC102,COPTC.TC103,COPTC.TC104,COPTC.TC105,COPTC.TC106,COPTC.TC107,COPTC.TC108,COPTC.TC109,COPTC.TC110,
-                                        COPTC.TC111,COPTC.TC112,COPTC.TC113,COPTC.TC114,COPTC.TC115,COPTC.TC116,COPTC.TC117,COPTC.TC118,COPTC.TC119,COPTC.TC120,
-                                        COPTC.TC121,COPTC.TC122,COPTC.TC123,COPTC.TC124,COPTC.TC125,COPTC.TC126,COPTC.TC127,COPTC.TC128,COPTC.TC129,COPTC.TC130,
-                                        COPTC.TC131,COPTC.TC132,COPTC.TC133,COPTC.TC134,COPTC.TC135,COPTC.TC136,COPTC.TC137,COPTC.TC138,COPTC.TC139,COPTC.TC140,
-                                        COPTC.TC141,COPTC.TC142,COPTC.TC143,COPTC.TC144,COPTC.TC145,COPTC.TC146,
-                                        COPTC.UDF01,COPTC.UDF02,COPTC.UDF03,COPTC.UDF04,COPTC.UDF05,COPTC.UDF06,COPTC.UDF07,COPTC.UDF08,COPTC.UDF09,COPTC.UDF10,
-                                        COPTD.TD001,COPTD.TD002,COPTD.TD003,COPTD.TD004,COPTD.TD005,COPTD.TD006,COPTD.TD007,COPTD.TD008,COPTD.TD009,COPTD.TD010,
-                                        COPTD.TD011,COPTD.TD012,COPTD.TD013,COPTD.TD014,COPTD.TD015,COPTD.TD016,COPTD.TD017,COPTD.TD018,COPTD.TD019,COPTD.TD020,
-                                        COPTD.TD021,COPTD.TD022,COPTD.TD023,COPTD.TD024,COPTD.TD025,COPTD.TD026,COPTD.TD027,COPTD.TD028,COPTD.TD029,COPTD.TD030,
-                                        COPTD.TD031,COPTD.TD032,COPTD.TD033,COPTD.TD034,COPTD.TD035,COPTD.TD036,COPTD.TD037,COPTD.TD038,COPTD.TD039,COPTD.TD040,
-                                        COPTD.TD041,COPTD.TD042,COPTD.TD043,COPTD.TD044,COPTD.TD045,COPTD.TD046,COPTD.TD047,COPTD.TD048,COPTD.TD049,COPTD.TD050,
-                                        COPTD.TD051,COPTD.TD052,COPTD.TD053,COPTD.TD054,COPTD.TD055,COPTD.TD056,COPTD.TD057,COPTD.TD058,COPTD.TD059,COPTD.TD060,
-                                        COPTD.TD061,COPTD.TD062,COPTD.TD063,COPTD.TD064,COPTD.TD065,COPTD.TD066,COPTD.TD067,COPTD.TD068,COPTD.TD069,COPTD.TD070,
-                                        COPTD.TD071,COPTD.TD072,COPTD.TD073,COPTD.TD074,COPTD.TD075,COPTD.TD076,COPTD.TD077,COPTD.TD078,COPTD.TD079,COPTD.TD080,
-                                        COPTD.TD081,COPTD.TD082,COPTD.TD083,COPTD.TD084,COPTD.TD085,COPTD.TD086,COPTD.TD087,COPTD.TD088,COPTD.TD089,COPTD.TD090,
-                                        COPTD.TD091,COPTD.TD092,COPTD.TD093,COPTD.TD094,COPTD.TD095,COPTD.TD096,COPTD.TD097,COPTD.TD098,COPTD.TD099,COPTD.TD100,
-                                        COPTD.TD101,COPTD.TD102,COPTD.TD103,COPTD.TD104,COPTD.TD105,COPTD.TD106,COPTD.TD107,COPTD.TD108,COPTD.TD109,COPTD.TD110,
-                                        COPTD.TD111,COPTD.TD112,COPTD.TD113,
-                                        COPTD.UDF01 AS COPTDUDF01,COPTD.UDF02 AS COPTDUDF02,COPTD.UDF03 AS COPTDUDF03,COPTD.UDF04 AS COPTDUDF04,COPTD.UDF05 AS COPTDUDF05,
-                                        COPTD.UDF06 AS COPTDUDF06,COPTD.UDF07 AS COPTDUDF07,COPTD.UDF08 AS COPTDUDF08,COPTD.UDF09 AS COPTDUDF09,COPTD.UDF10 AS COPTDUDF10,
-                                        COPTD.TD200,
-                                        TB_EB_USER.USER_GUID, TB_EB_USER.NAME,
-                                        (SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=TC006) AS MV002,
-                                        (SELECT TOP 1 MA002 FROM [TK].dbo.COPMA WHERE MA001=TC004) AS MA002,
-                                        (SELECT TOP 1 COPMA.UDF04 FROM [TK].dbo.COPMA,[TK].dbo.CMSMV WHERE COPMA.UDF04=CMSMV.MV001 AND COPMA.MA001=TC004) AS BA,
-                                        (SELECT TOP 1 CMSMV.MV002 FROM [TK].dbo.COPMA,[TK].dbo.CMSMV WHERE COPMA.UDF04=CMSMV.MV001 AND COPMA.MA001=TC004) AS BANAME
-                                    FROM [TK].dbo.COPTD
-                                    INNER JOIN [TK].dbo.COPTC ON TC001=TD001 AND TC002=TD002
-                                    LEFT JOIN [192.168.1.223].[UOF].[dbo].[TB_EB_USER] ON TB_EB_USER.ACCOUNT = TC006 COLLATE Chinese_Taiwan_Stroke_BIN
-                                    WHERE TC001 = @TC001 AND TC002 = @TC002
-                                ) AS TEMP
-                            ");
-
-                    using (SqlCommand cmd = new SqlCommand(sbSql.ToString(), sqlConn))
-                    {
-                        cmd.Parameters.AddWithValue("@TC001", TC001);
-                        cmd.Parameters.AddWithValue("@TC002", TC002);
-
-                        using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
-                        {
-                            sqlConn.Open();
-                            adapter.Fill(dtResult);
-                            sqlConn.Close();
-                        }
-                    }
-                }
-
-                if (dtResult.Rows.Count > 0)
-                    return dtResult;
-                else
-                    return null;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("錯誤: " + ex.Message);
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// ERP訂單變更單 轉到UOF簽核
-        /// 取消不用了，因為改用生管做訂單變更 協調
-        /// </summary>
-        public void ADDCOPTECOPTF()
-        {
-            //try
-            //{
-            //    Class1 TKID = new Class1(); // 用new建立類別實體
-            //    SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-            //    // 資料庫使用者密碼解密
-            //    sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            //    sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-            //    using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-            //    {
-            //        DataSet ds1 = new DataSet();
-            //        StringBuilder sbSql = new StringBuilder();
-
-            //        sbSql.Append(@"
-            //                        SELECT TE001, TE002, TE003
-            //                        FROM [TK].dbo.COPTE
-            //                        WHERE TE029 = 'N' AND UDF01 IN ('Y','y')
-            //                    ");
-
-            //        using (SqlDataAdapter adapter1 = new SqlDataAdapter(sbSql.ToString(), sqlConn))
-            //        {
-            //            sqlConn.Open();
-            //            ds1.Clear();
-            //            adapter1.Fill(ds1, "ds1");
-            //        }
-
-            //        if (ds1.Tables["ds1"].Rows.Count > 0)
-            //        {
-            //            foreach (DataRow dr in ds1.Tables["ds1"].Rows)
-            //            {
-            //                string te001 = dr["TE001"].ToString().Trim();
-            //                string te002 = dr["TE002"].ToString().Trim();
-            //                string te003 = dr["TE003"].ToString().Trim();
-
-            //                ADDTB_WKF_EXTERNAL_TASK_COPTECOPTF(te001, te002, te003);
-            //            }
-            //        }
-            //    }
-            //}
-            //catch (Exception ex)
-            //{
-            //    // 你可以改成log檔寫入，這裡暫時用Console輸出
-            //    Console.WriteLine("ADD COPT ECOPTF 發生錯誤：" + ex.Message);
-            //}
-            //finally
-            //{
-            //    if (sqlConn != null && sqlConn.State != System.Data.ConnectionState.Closed)
-            //    {
-            //        sqlConn.Close();
-            //    }
-            //}
-
-            //UPDATECOPTEUDF01();
-        }
-
-
-        public void ADDTB_WKF_EXTERNAL_TASK_COPTECOPTF(string TE001, string TE002, string TE003)
-        {
-            DataTable DT = SEARCHCOPTECOPTF(TE001, TE002, TE003);
-            DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["TE009"].ToString());
-
-            string account = DT.Rows[0]["TE009"].ToString();
-            string groupId = DT.Rows[0]["GROUP_ID"].ToString();
-            string jobTitleId = DT.Rows[0]["TITLE_ID"].ToString();
-            string fillerName = DT.Rows[0]["NAME"].ToString();
-            string fillerUserGuid = DT.Rows[0]["USER_GUID"].ToString();
-
-            string BA = DT.Rows[0]["BA"].ToString();
-            string BANAME = DT.Rows[0]["BANAME"].ToString();
-            string BA_USER_GUID = DT.Rows[0]["BA_USER_GUID"].ToString();
-
-            string DEPNAME = DTUPFDEP.Rows[0]["DEPNAME"].ToString();
-            string DEPNO = DTUPFDEP.Rows[0]["DEPNO"].ToString();
-
-            string EXTERNAL_FORM_NBR = DT.Rows[0]["TE001"].ToString().Trim() + DT.Rows[0]["TE002"].ToString().Trim() + DT.Rows[0]["TE003"].ToString().Trim();
-
-            COPTCUDF01 = "N";
-            foreach (DataRow od in DT.Rows)
-            {
-                if (od["COPTDUDF01"].ToString() == "Y")
-                {
-                    COPTCUDF01 = "Y";
-                    break;
-                }
-            }
-           
-            COPCHANGEID = SEARCHFORM_UOF_VERSION_ID("COP20.訂單變更單");          
-
-            // 建立XML
-            XmlDocument xmlDoc = new XmlDocument();
-            XmlElement form = xmlDoc.CreateElement("Form");
-            if (!string.IsNullOrEmpty(COPCHANGEID)) form.SetAttribute("formVersionId", COPCHANGEID);
-            form.SetAttribute("urgentLevel", "2");
-            xmlDoc.AppendChild(form);
-            //建立XML的 applicant 節點
-            XmlElement applicant = CreateApplicant(xmlDoc, account, groupId, jobTitleId);
-            form.AppendChild(applicant);
-            //建立XML的 Comment 節點
-            XmlElement comment = xmlDoc.CreateElement("Comment");
-            comment.InnerText = "申請者意見";
-            applicant.AppendChild(comment);
-
-            //建立節點 FormFieldValue
-            XmlElement FormFieldValue = xmlDoc.CreateElement("FormFieldValue");
-            //加入至節點底下
-            form.AppendChild(FormFieldValue);
-
-            //建立節點FieldItem
-            //ID 表單編號	
-            AddFieldItem(xmlDoc, FormFieldValue, "ID", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE006", DT.Rows[0]["TE006"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE001", DT.Rows[0]["TE001"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE002", DT.Rows[0]["TE002"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE003", DT.Rows[0]["TE003"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "COPTCUDF01", COPTCUDF01, fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE038", DT.Rows[0]["TE038"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE007", DT.Rows[0]["TE007"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "MA002", DT.Rows[0]["MA002"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE011", DT.Rows[0]["TE011"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE111", DT.Rows[0]["TE111"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE012", DT.Rows[0]["TE012"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE112", DT.Rows[0]["TE112"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE041", DT.Rows[0]["TE041"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE041C", DT.Rows[0]["TE017"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE137", DT.Rows[0]["TE137"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE137C", DT.Rows[0]["TE117"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE015", DT.Rows[0]["TE015"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE115", DT.Rows[0]["TE115"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE018", DT.Rows[0]["NEWTE018"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE118", DT.Rows[0]["NEWTE118"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE008", DT.Rows[0]["TE008"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "CMSME002A", DT.Rows[0]["CMSME002A"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE108", DT.Rows[0]["TE108"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "CMSME002B", DT.Rows[0]["CMSME002B"].ToString(), fillerName, fillerUserGuid, account);
-
-            var xElement = new XElement(
-                new XElement("UserSet",
-                    new XElement("Element", new XAttribute("type", "user"),
-                        new XElement("userId", BA_USER_GUID)
-                    )
-                )
-            );
-
-            AddFieldItem(xmlDoc, FormFieldValue, "TE009",
-                DT.Rows[0]["CMSMV002A"].ToString() + "(" + DT.Rows[0]["TE009"].ToString() + ")",
-                xElement.ToString(),
-                fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "CMSMV002A", DT.Rows[0]["CMSMV002A"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE109", DT.Rows[0]["TE109"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "CMSMV002B", DT.Rows[0]["CMSMV002B"].ToString(), "", fillerName, fillerUserGuid, account);
-
-            // 建立 userset 範例
-            var xElement_BA = new XElement(
-                new XElement("UserSet",
-                    new XElement("Element", new XAttribute("type", "user"),
-                        new XElement("userId", BA_USER_GUID)
-                    )
-                )
-            );
-
-            // 依序新增 FieldItem
-            AddFieldItem(xmlDoc, FormFieldValue, "BA", BANAME + "(" + BA + ")", xElement_BA.ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "BANAME", BANAME, "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE040", DT.Rows[0]["TE040"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE136", DT.Rows[0]["TE136"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE013", DT.Rows[0]["TE013"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE113", DT.Rows[0]["TE113"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "TE050", DT.Rows[0]["TE050"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "UDF05", DT.Rows[0]["COPTCUDF05"].ToString(), "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "MOC", "", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "PUR", "", "", fillerName, fillerUserGuid, account);
-
-
-            // 建立 DataGrid
-            XmlElement tbField = AddFieldItem(xmlDoc, FormFieldValue, "DETAILS", "", fillerName, fillerUserGuid, account);
-            XmlElement dataGrid = xmlDoc.CreateElement("DataGrid");
-            tbField.AppendChild(dataGrid);
-
-            int rowIndex = 0;
-
-            foreach (DataRow od in DT.Rows)
-            {
-                XmlElement row = xmlDoc.CreateElement("Row");
-                row.SetAttribute("order", rowIndex.ToString());
-
-                // 用 AppendCellToRow 依序加入各欄位 Cell
-                AppendCellToRow(xmlDoc, row, od, "TF004");
-                AppendCellToRow(xmlDoc, row, od, "TF005");
-                AppendCellToRow(xmlDoc, row, od, "TF006");
-                AppendCellToRow(xmlDoc, row, od, "TF007");
-                AppendCellToRow(xmlDoc, row, od, "TF009");
-                AppendCellToRow(xmlDoc, row, od, "TF020");
-                AppendCellToRow(xmlDoc, row, od, "TF010");
-                AppendCellToRow(xmlDoc, row, od, "TF013");
-                AppendCellToRow(xmlDoc, row, od, "TF021");
-                AppendCellToRow(xmlDoc, row, od, "TF014");
-                AppendCellToRow(xmlDoc, row, od, "TF015");
-                AppendCellToRow(xmlDoc, row, od, "TF024");
-                AppendCellToRow(xmlDoc, row, od, "TF025");
-                AppendCellToRow(xmlDoc, row, od, "TF018");
-                AppendCellToRow(xmlDoc, row, od, "TF105");
-                AppendCellToRow(xmlDoc, row, od, "TF106");
-                AppendCellToRow(xmlDoc, row, od, "TF107");
-                AppendCellToRow(xmlDoc, row, od, "TF109");
-                AppendCellToRow(xmlDoc, row, od, "TF120");
-                AppendCellToRow(xmlDoc, row, od, "TF110");
-                AppendCellToRow(xmlDoc, row, od, "TF113");
-                AppendCellToRow(xmlDoc, row, od, "TF121");
-                AppendCellToRow(xmlDoc, row, od, "TF114");
-                AppendCellToRow(xmlDoc, row, od, "TF115");
-                AppendCellToRow(xmlDoc, row, od, "TF126");
-                AppendCellToRow(xmlDoc, row, od, "TF127");
-
-                dataGrid.AppendChild(row);
-                rowIndex++;
-            }
-
-            ////用ADDTACK，直接啟動起單
-            //ADDTACK(Form);
-
-            //ADD TO DB
-            //string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
-
-            //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-            //sqlConn = new SqlConnection(connectionString);
-
-            //20210902密
-            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-            string connectionString = sqlsb.ConnectionString;
-
-            StringBuilder queryString = new StringBuilder();
-            queryString.AppendFormat(@"
-                                    INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
-                                    (EXTERNAL_TASK_ID, FORM_INFO, STATUS, EXTERNAL_FORM_NBR)
-                                    VALUES (NEWID(), @XML, 2, '{0}')
-                                    ", EXTERNAL_FORM_NBR);
-
-            try
-            {
-                using (SqlConnection connection = new SqlConnection(connectionString))
-                using (SqlCommand command = new SqlCommand(queryString.ToString(), connection))
-                {
-                    command.Parameters.Add("@XML", SqlDbType.NVarChar).Value = form.OuterXml;
-
-                    connection.Open();
-                    int count = command.ExecuteNonQuery();
-                    // 可依需求輸出執行結果，例如：
-                    // Console.WriteLine($"新增筆數: {count}");
-                }
-            }
-            catch (Exception ex)
-            {
-                // 記錄或顯示例外訊息，方便除錯
-                Console.WriteLine("資料庫寫入錯誤: " + ex.Message);
-            }
-
-        }
-
-
-        public void UPDATECOPTEUDF01()
-        {
-            StringBuilder sql = new StringBuilder();
-
-            sbSql.AppendFormat(@"
-                                    UPDATE  [TK].dbo.COPTE 
-                                    SET UDF01 = 'UOF'
-                                    WHERE TE029='N' AND UDF01='Y'                                             
-
-                                    ");
-
-            using (SqlConnection conn = new SqlConnection(BuildDecryptedConnection("dberp")))
-            {
-                int result = ExecuteSqlWithTransaction(conn, sql.ToString());
-                //Console.WriteLine("更新筆數：" + result.ToString());
-            }
-        }
-        public DataTable SEARCHCOPTECOPTF(string TE001, string TE002, string TE003)
-        {
-            try
-            {
-                string connectionString = BuildDecryptedConnection("dberp");
-
-                string sql = @"
-                                SELECT 
-                                    [COMPANY],[CREATOR],[USR_GROUP],[CREATE_DATE],[MODIFIER],[MODI_DATE],[FLAG],[CREATE_TIME],[MODI_TIME],[TRANS_TYPE],[TRANS_NAME]
-                                    ,[sync_date],[sync_time],[sync_mark],[sync_count],[DataUser],[DataGroup]
-                                    ,[TE001],[TE002],[TE003],[TE004],[TE005],[TE006],[TE007],[TE008],[TE009],[TE010]
-                                    ,[TE011],[TE012],[TE013],[TE014],[TE015],[TE016],[TE017],[TE018],[TE019],[TE020]
-                                    ,[TE021],[TE022],[TE023],[TE024],[TE025],[TE026],[TE027],[TE028],[TE029],[TE030]
-                                    ,[TE031],[TE032],[TE033],[TE034],[TE035],[TE036],[TE037],[TE038],[TE039],[TE040]
-                                    ,[TE041],[TE042],[TE043],[TE044],[TE045],[TE046],[TE047],[TE048],[TE049],[TE050]
-                                    ,[TE051],[TE052],[TE053],[TE054],[TE055],[TE056],[TE057],[TE058],[TE059],[TE060]
-                                    ,[TE061],[TE062],[TE063],[TE064],[TE065],[TE066],[TE067],[TE068],[TE069],[TE070]
-                                    ,[TE071],[TE072],[TE073],[TE074],[TE075],[TE076],[TE077],[TE078],[TE079],[TE080]
-                                    ,[TE081],[TE082],[TE083],[TE084],[TE085],[TE086],[TE087],[TE088]
-                                    ,[TE103],[TE107],[TE108],[TE109],[TE110]
-                                    ,[TE111],[TE112],[TE113],[TE114],[TE115],[TE116],[TE117],[TE118],[TE119],[TE120]
-                                    ,[TE121],[TE122],[TE123],[TE124],[TE125],[TE126],[TE127],[TE128],[TE129],[TE130]
-                                    ,[TE131],[TE132],[TE133],[TE134],[TE135],[TE136],[TE137],[TE138],[TE139],[TE140]
-                                    ,[TE141],[TE142],[TE143],[TE144],[TE145],[TE146],[TE147],[TE148],[TE149],[TE150]
-                                    ,[TE151],[TE152],[TE163],[TE164],[TE165],[TE166],[TE167],[TE168],[TE169],[TE170]
-                                    ,[TE171],[TE172],[TE173],[TE174],[TE175],[TE176],[TE177],[TE178],[TE179],[TE180]
-                                    ,[TE181],[TE182],[TE183],[TE184],[TE185],[TE186],[TE187],[TE188],[TE189],[TE190]
-                                    ,[TE191],[TE192],[TE193],[TE194],[TE195],[TE196],[TE197],[TE198],[TE199]
-                                    ,[UDF01],[UDF02],[UDF03],[UDF04],[UDF05],[UDF06],[UDF07],[UDF08],[UDF09],[UDF10]
-                                    ,[TF001],[TF002],[TF003],[TF004],[TF005],[TF006],[TF007],[TF008],[TF009],[TF010]
-                                    ,[TF011],[TF012],[TF013],[TF014],[TF015],[TF016],[TF017],[TF018],[TF019],[TF020]
-                                    ,[TF021],[TF022],[TF023],[TF024],[TF025],[TF026],[TF027],[TF028],[TF029],[TF030]
-                                    ,[TF031],[TF032],[TF034],[TF035],[TF036],[TF037],[TF038],[TF039],[TF040],[TF041]
-                                    ,[TF042],[TF043],[TF044],[TF045],[TF046],[TF048],[TF049],[TF050]
-                                    ,[TF051],[TF052],[TF053],[TF054],[TF055],[TF056],[TF057],[TF058],[TF059],[TF060]
-                                    ,[TF061],[TF062],[TF063],[TF064],[TF065],[TF066],[TF067],[TF068],[TF069],[TF070]
-                                    ,[TF071],[TF072],[TF073],[TF074],[TF075],[TF076],[TF077],[TF078],[TF079],[TF080]
-                                    ,[TF104],[TF105],[TF106],[TF107],[TF108],[TF109],[TF110]
-                                    ,[TF111],[TF112],[TF113],[TF114],[TF115],[TF116],[TF117],[TF120]
-                                    ,[TF121],[TF122],[TF123],[TF124],[TF125],[TF126],[TF127],[TF128],[TF129],[TF130]
-                                    ,[TF131],[TF132],[TF133],[TF134],[TF135],[TF136],[TF137],[TF138],[TF139],[TF140]
-                                    ,[TF141],[TF142],[TF143],[TF144],[TF145],[TF146],[TF147],[TF148],[TF149],[TF150]
-                                    ,[TF151],[TF152],[TF153],[TF154],[TF155],[TF156],[TF157],[TF158],[TF159],[TF160]
-                                    ,[TF161],[TF162],[TF163],[TF164],[TF165],[TF166],[TF167],[TF168],[TF169],[TF170]
-                                    ,[TF171],[TF172],[TF173],[TF174],[TF175],[TF176],[TF177],[TF178],[TF179],[TF180]
-                                    ,[TF181],[TF182],[TF183],[TF184],[TF185],[TF186],[TF187],[TF188],[TF189],[TF190]
-                                    ,[TF191],[TF192],[TF193],[TF194],[TF195],[TF196],[TF197],[TF198],[TF199]
-                                    ,[TF200],[TF300]
-                                    ,COPTFUDF01,COPTFUDF02,COPTFUDF03,COPTFUDF04,COPTFUDF05,COPTFUDF06,COPTFUDF07,COPTFUDF08,COPTFUDF09,COPTFUDF10
-                                    ,USER_GUID,NAME
-                                    ,(SELECT TOP 1 GROUP_ID FROM [192.168.1.223].[UOF].[dbo].[TB_EB_EMPL_DEP] WHERE [TB_EB_EMPL_DEP].USER_GUID=TEMP.USER_GUID) AS 'GROUP_ID'
-                                    ,(SELECT TOP 1 TITLE_ID FROM [192.168.1.223].[UOF].[dbo].[TB_EB_EMPL_DEP] WHERE [TB_EB_EMPL_DEP].USER_GUID=TEMP.USER_GUID) AS 'TITLE_ID'
-                                    ,MA002
-                                    ,CASE WHEN TE018='1' THEN '1.應稅內含'  ELSE (CASE WHEN TE018='2' THEN '2.應稅外加'  ELSE (CASE WHEN TE018='3' THEN '3.零稅率'  ELSE (CASE WHEN TE018='4' THEN '4.免稅'  ELSE (CASE WHEN TE018='9' THEN '9.不計稅'  ELSE '' END) END) END) END ) END AS 'NEWTE018'
-                                    ,CASE WHEN TE118='1' THEN '1.應稅內含'  ELSE (CASE WHEN TE118='2' THEN '2.應稅外加'  ELSE (CASE WHEN TE118='3' THEN '3.零稅率'  ELSE (CASE WHEN TE118='4' THEN '4.免稅'  ELSE (CASE WHEN TE118='9' THEN '9.不計稅'  ELSE '' END) END) END) END ) END AS 'NEWTE118'
-                                    ,(SELECT TOP 1 ME002 FROM [TK].dbo.CMSME WHERE ME001=TE008) AS 'CMSME002A'
-                                    ,(SELECT TOP 1 ME002 FROM [TK].dbo.CMSME WHERE ME001=TE108) AS 'CMSME002B'
-                                    ,(SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=TE009) AS 'CMSMV002A'
-                                    ,(SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=TE109) AS 'CMSMV002B'
-                                    ,(SELECT TOP 1 COPTC.UDF05 FROM [TK].dbo.COPTC WHERE TC001=TE001 AND TC002=TE002) AS 'COPTCUDF05'
-                                    ,ISNULL((SELECT TOP 1 COPTD.UDF01 FROM [TK].dbo.COPTD WHERE TD001=TE001 AND TD002=TE002 AND COPTD.UDF01='Y'),'N') AS 'COPTDUDF01'
-                                    ,BA
-                                    ,BANAME
-                                    ,(SELECT TOP 1 [USER_GUID] FROM [192.168.1.223].[UOF].[dbo].[TB_EB_USER] WHERE [ACCOUNT]=BA COLLATE Chinese_Taiwan_Stroke_BIN) AS 'BA_USER_GUID'
-                                FROM 
-                                (
-                                    SELECT 
-                                        [COPTE].[COMPANY],[COPTE].[CREATOR],[COPTE].[USR_GROUP],[COPTE].[CREATE_DATE],[COPTE].[MODIFIER],[COPTE].[MODI_DATE],[COPTE].[FLAG],[COPTE].[CREATE_TIME],[COPTE].[MODI_TIME],[COPTE].[TRANS_TYPE],[COPTE].[TRANS_NAME]
-                                        ,[COPTE].[sync_date],[COPTE].[sync_time],[COPTE].[sync_mark],[COPTE].[sync_count],[COPTE].[DataUser],[COPTE].[DataGroup]
-                                        ,[COPTE].[TE001],[COPTE].[TE002],[COPTE].[TE003],[COPTE].[TE004],[COPTE].[TE005],[COPTE].[TE006],[COPTE].[TE007],[COPTE].[TE008],[COPTE].[TE009],[COPTE].[TE010]
-                                        ,[COPTE].[TE011],[COPTE].[TE012],[COPTE].[TE013],[COPTE].[TE014],[COPTE].[TE015],[COPTE].[TE016],[COPTE].[TE017],[COPTE].[TE018],[COPTE].[TE019],[COPTE].[TE020]
-                                        ,[COPTE].[TE021],[COPTE].[TE022],[COPTE].[TE023],[COPTE].[TE024],[COPTE].[TE025],[COPTE].[TE026],[COPTE].[TE027],[COPTE].[TE028],[COPTE].[TE029],[COPTE].[TE030]
-                                        ,[COPTE].[TE031],[COPTE].[TE032],[COPTE].[TE033],[COPTE].[TE034],[COPTE].[TE035],[COPTE].[TE036],[COPTE].[TE037],[COPTE].[TE038],[COPTE].[TE039],[COPTE].[TE040]
-                                        ,[COPTE].[TE041],[COPTE].[TE042],[COPTE].[TE043],[COPTE].[TE044],[COPTE].[TE045],[COPTE].[TE046],[COPTE].[TE047],[COPTE].[TE048],[COPTE].[TE049],[COPTE].[TE050]
-                                        ,[COPTE].[TE051],[COPTE].[TE052],[COPTE].[TE053],[COPTE].[TE054],[COPTE].[TE055],[COPTE].[TE056],[COPTE].[TE057],[COPTE].[TE058],[COPTE].[TE059],[COPTE].[TE060]
-                                        ,[COPTE].[TE061],[COPTE].[TE062],[COPTE].[TE063],[COPTE].[TE064],[COPTE].[TE065],[COPTE].[TE066],[COPTE].[TE067],[COPTE].[TE068],[COPTE].[TE069],[COPTE].[TE070]
-                                        ,[COPTE].[TE071],[COPTE].[TE072],[COPTE].[TE073],[COPTE].[TE074],[COPTE].[TE075],[COPTE].[TE076],[COPTE].[TE077],[COPTE].[TE078],[COPTE].[TE079],[COPTE].[TE080]
-                                        ,[COPTE].[TE081],[COPTE].[TE082],[COPTE].[TE083],[COPTE].[TE084],[COPTE].[TE085],[COPTE].[TE086],[COPTE].[TE087],[COPTE].[TE088]
-                                        ,[COPTE].[TE103],[COPTE].[TE107],[COPTE].[TE108],[COPTE].[TE109],[COPTE].[TE110]
-                                        ,[COPTE].[TE111],[COPTE].[TE112],[COPTE].[TE113],[COPTE].[TE114],[COPTE].[TE115],[COPTE].[TE116],[COPTE].[TE117],[COPTE].[TE118],[COPTE].[TE119],[COPTE].[TE120]
-                                        ,[COPTE].[TE121],[COPTE].[TE122],[COPTE].[TE123],[COPTE].[TE124],[COPTE].[TE125],[COPTE].[TE126],[COPTE].[TE127],[COPTE].[TE128],[COPTE].[TE129],[COPTE].[TE130]
-                                        ,[COPTE].[TE131],[COPTE].[TE132],[COPTE].[TE133],[COPTE].[TE134],[COPTE].[TE135],[COPTE].[TE136],[COPTE].[TE137],[COPTE].[TE138],[COPTE].[TE139],[COPTE].[TE140]
-                                        ,[COPTE].[TE141],[COPTE].[TE142],[COPTE].[TE143],[COPTE].[TE144],[COPTE].[TE145],[COPTE].[TE146],[COPTE].[TE147],[COPTE].[TE148],[COPTE].[TE149],[COPTE].[TE150]
-                                        ,[COPTE].[TE151],[COPTE].[TE152],[COPTE].[TE163],[COPTE].[TE164],[COPTE].[TE165],[COPTE].[TE166],[COPTE].[TE167],[COPTE].[TE168],[COPTE].[TE169],[COPTE].[TE170]
-                                        ,[COPTE].[TE171],[COPTE].[TE172],[COPTE].[TE173],[COPTE].[TE174],[COPTE].[TE175],[COPTE].[TE176],[COPTE].[TE177],[COPTE].[TE178],[COPTE].[TE179],[COPTE].[TE180]
-                                        ,[COPTE].[TE181],[COPTE].[TE182],[COPTE].[TE183],[COPTE].[TE184],[COPTE].[TE185],[COPTE].[TE186],[COPTE].[TE187],[COPTE].[TE188],[COPTE].[TE189],[COPTE].[TE190]
-                                        ,[COPTE].[TE191],[COPTE].[TE192],[COPTE].[TE193],[COPTE].[TE194],[COPTE].[TE195],[COPTE].[TE196],[COPTE].[TE197],[COPTE].[TE198],[COPTE].[TE199]
-                                        ,[COPTE].[UDF01],[COPTE].[UDF02],[COPTE].[UDF03],[COPTE].[UDF04],[COPTE].[UDF05],[COPTE].[UDF06],[COPTE].[UDF07],[COPTE].[UDF08],[COPTE].[UDF09],[COPTE].[UDF10]
-                                        ,[COPTF].[TF001],[COPTF].[TF002],[COPTF].[TF003],[COPTF].[TF004],[COPTF].[TF005],[COPTF].[TF006],[COPTF].[TF007],[COPTF].[TF008],[COPTF].[TF009],[COPTF].[TF010]
-                                        ,[COPTF].[TF011],[COPTF].[TF012],[COPTF].[TF013],[COPTF].[TF014],[COPTF].[TF015],[COPTF].[TF016],[COPTF].[TF017],[COPTF].[TF018],[COPTF].[TF019],[COPTF].[TF020]
-                                        ,[COPTF].[TF021],[COPTF].[TF022],[COPTF].[TF023],[COPTF].[TF024],[COPTF].[TF025],[COPTF].[TF026],[COPTF].[TF027],[COPTF].[TF028],[COPTF].[TF029],[COPTF].[TF030]
-                                        ,[COPTF].[TF031],[COPTF].[TF032],[COPTF].[TF034],[COPTF].[TF035],[COPTF].[TF036],[COPTF].[TF037],[COPTF].[TF038],[COPTF].[TF039],[COPTF].[TF040],[COPTF].[TF041]
-                                        ,[COPTF].[TF042],[COPTF].[TF043],[COPTF].[TF044],[COPTF].[TF045],[COPTF].[TF046],[COPTF].[TF048],[COPTF].[TF049],[COPTF].[TF050]
-                                        ,[COPTF].[TF051],[COPTF].[TF052],[COPTF].[TF053],[COPTF].[TF054],[COPTF].[TF055],[COPTF].[TF056],[COPTF].[TF057],[COPTF].[TF058],[COPTF].[TF059],[COPTF].[TF060]
-                                        ,[COPTF].[TF061],[COPTF].[TF062],[COPTF].[TF063],[COPTF].[TF064],[COPTF].[TF065],[COPTF].[TF066],[COPTF].[TF067],[COPTF].[TF068],[COPTF].[TF069],[COPTF].[TF070]
-                                        ,[COPTF].[TF071],[COPTF].[TF072],[COPTF].[TF073],[COPTF].[TF074],[COPTF].[TF075],[COPTF].[TF076],[COPTF].[TF077],[COPTF].[TF078],[COPTF].[TF079],[COPTF].[TF080]
-                                        ,[COPTF].[TF104],[COPTF].[TF105],[COPTF].[TF106],[COPTF].[TF107],[COPTF].[TF108],[COPTF].[TF109],[COPTF].[TF110]
-                                        ,[COPTF].[TF111],[COPTF].[TF112],[COPTF].[TF113],[COPTF].[TF114],[COPTF].[TF115],[COPTF].[TF116],[COPTF].[TF117],[COPTF].[TF120]
-                                        ,[COPTF].[TF121],[COPTF].[TF122],[COPTF].[TF123],[COPTF].[TF124],[COPTF].[TF125],[COPTF].[TF126],[COPTF].[TF127],[COPTF].[TF128],[COPTF].[TF129],[COPTF].[TF130]
-                                        ,[COPTF].[TF131],[COPTF].[TF132],[COPTF].[TF133],[COPTF].[TF134],[COPTF].[TF135],[COPTF].[TF136],[COPTF].[TF137],[COPTF].[TF138],[COPTF].[TF139],[COPTF].[TF140]
-                                        ,[COPTF].[TF141],[COPTF].[TF142],[COPTF].[TF143],[COPTF].[TF144],[COPTF].[TF145],[COPTF].[TF146],[COPTF].[TF147],[COPTF].[TF148],[COPTF].[TF149],[COPTF].[TF150]
-                                        ,[COPTF].[TF151],[COPTF].[TF152],[COPTF].[TF153],[COPTF].[TF154],[COPTF].[TF155],[COPTF].[TF156],[COPTF].[TF157],[COPTF].[TF158],[COPTF].[TF159],[COPTF].[TF160]
-                                        ,[COPTF].[TF161],[COPTF].[TF162],[COPTF].[TF163],[COPTF].[TF164],[COPTF].[TF165],[COPTF].[TF166],[COPTF].[TF167],[COPTF].[TF168],[COPTF].[TF169],[COPTF].[TF170]
-                                        ,[COPTF].[TF171],[COPTF].[TF172],[COPTF].[TF173],[COPTF].[TF174],[COPTF].[TF175],[COPTF].[TF176],[COPTF].[TF177],[COPTF].[TF178],[COPTF].[TF179],[COPTF].[TF180]
-                                        ,[COPTF].[TF181],[COPTF].[TF182],[COPTF].[TF183],[COPTF].[TF184],[COPTF].[TF185],[COPTF].[TF186],[COPTF].[TF187],[COPTF].[TF188],[COPTF].[TF189],[COPTF].[TF190]
-                                        ,[COPTF].[TF191],[COPTF].[TF192],[COPTF].[TF193],[COPTF].[TF194],[COPTF].[TF195],[COPTF].[TF196],[COPTF].[TF197],[COPTF].[TF198],[COPTF].[TF199]
-                                        ,[COPTF].[TF200],[COPTF].[TF300]
-                                        ,[COPTF].[UDF01] AS 'COPTFUDF01',[COPTF].[UDF02] AS 'COPTFUDF02',[COPTF].[UDF03] AS 'COPTFUDF03',[COPTF].[UDF04] AS 'COPTFUDF04',[COPTF].[UDF05] AS 'COPTFUDF05',[COPTF].[UDF06] AS 'COPTFUDF06',[COPTF].[UDF07] AS 'COPTFUDF07',[COPTF].[UDF08] AS 'COPTFUDF08',[COPTF].[UDF09] AS 'COPTFUDF09',[COPTF].[UDF10] AS 'COPTFUDF10'
-                                        ,[TB_EB_USER].USER_GUID,NAME
-                                        ,(SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=TE009) AS 'MV002'
-                                        ,(SELECT TOP 1 MA002 FROM [TK].dbo.COPMA WHERE MA001=TE007) AS 'MA002'
-                                        ,(SELECT TOP 1 COPMA.UDF04 FROM [TK].dbo.COPMA,[TK].dbo.CMSMV WHERE COPMA.UDF04=CMSMV.MV001 AND COPMA.MA001=TE007) AS 'BA'
-                                        ,(SELECT TOP 1 CMSMV.MV002 FROM [TK].dbo.COPMA,[TK].dbo.CMSMV WHERE COPMA.UDF04=CMSMV.MV001 AND COPMA.MA001=TE007) AS 'BANAME'
-                                    FROM [TK].dbo.COPTF,[TK].dbo.COPTE
-                                    LEFT JOIN [192.168.1.223].[UOF].[dbo].[TB_EB_USER] ON [TB_EB_USER].ACCOUNT= TE009 COLLATE Chinese_Taiwan_Stroke_BIN
-                                    WHERE TE001=TF001 AND TE002=TF002 AND TE003=TF003
-                                    AND TE001=@TE001 AND TE002=@TE002 AND TE003=@TE003
-                                    ) AS TEMP
-                                    ";
-
-                using (SqlConnection conn = new SqlConnection(connectionString))
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@TE001", TE001);
-                    cmd.Parameters.AddWithValue("@TE002", TE002);
-                    cmd.Parameters.AddWithValue("@TE003", TE003);
-
-                    using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
-                    {
-                        DataTable dt = new DataTable();
-                        adapter.Fill(dt);
-                        return dt;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                // 你可以記錄例外 ex.Message
-                throw; // 或回傳null，依需求調整
-            }
-        }
-
-
-        /// <summary>
+/// <summary>
         /// 人資的表單申請，如果退回申請人就自動作廢
         /// </summary>
         public void UPDATE_TB_WKF_TASK_TASK_RESULT()
@@ -3977,10 +2548,11 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDTKMKdboTBSTORESCHECK", ex);
                 Console.WriteLine("錯誤: " + ex.Message);
             }
             
-
         }
 
         //找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
@@ -4051,7 +2623,6 @@ namespace TKSCHEDULEUOF
                                         LEFT JOIN [UOF].[dbo].[TB_EB_USER] ON [TB_EB_USER].USER_GUID = TB_WKF_TASK.USER_GUID
                                         WHERE DOC_NBR LIKE '{0}%'
                                     ", DOC_NBR);
-
 
                     SqlDataAdapter adapter1 = new SqlDataAdapter(sbSql.ToString(), sqlConn);
                     DataSet ds1 = new DataSet();
@@ -4220,7 +2791,8 @@ namespace TKSCHEDULEUOF
             }            
             catch (Exception EX)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFTB_WKF_TASK_STORE", EX);
             }
             finally
             {
@@ -4351,7 +2923,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         /// <summary>
         /// 匯入UOF的門市營業日誌
         /// </summary>
@@ -4401,7 +2972,6 @@ namespace TKSCHEDULEUOF
                 Console.WriteLine("錯誤: " + ex.Message);
             }
         }
-
 
         //找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
         //從xmlDoc找出各節點的Attributes
@@ -4472,14 +3042,12 @@ namespace TKSCHEDULEUOF
 
                                     ", DOC_NBR);
 
-
                     SqlDataAdapter adapter1 = new SqlDataAdapter(sbSql.ToString(), sqlConn);
                     DataSet ds1 = new DataSet();
 
                     sqlConn.Open();
                     adapter1.Fill(ds1, "ds1");
                     sqlConn.Close();
-
 
                     if (ds1.Tables["ds1"].Rows.Count >= 1)
                     {
@@ -4488,7 +3056,6 @@ namespace TKSCHEDULEUOF
                         XmlDocument xmlDoc = new XmlDocument();
                         xmlDoc.LoadXml(ds1.Tables["ds1"].Rows[0]["CURRENT_DOC"].ToString());
 
-                        //XmlNode node = xmlDoc.SelectSingleNode($"/Form/FormFieldValue/FieldItem[@fieldId='ID']");
                         string ID = ds1.Tables["ds1"].Rows[0]["ID"].ToString();
                         string FIELD1 = ds1.Tables["ds1"].Rows[0]["FIELD1"].ToString();
                         string FIELD2 = ds1.Tables["ds1"].Rows[0]["FIELD2"].ToString();
@@ -4534,8 +3101,6 @@ namespace TKSCHEDULEUOF
                         string FIELD41 = ds1.Tables["ds1"].Rows[0]["FIELD41"].ToString();
                         string FIELD42 = ds1.Tables["ds1"].Rows[0]["FIELD42"].ToString();
 
-                      
-
                         // STORE 字串中「@」符號後的部分去掉，如果有「@」就截取前面部分，沒「@」要避免例外
                         var storeValues = new Dictionary<string, string>()
                         {
@@ -4554,7 +3119,6 @@ namespace TKSCHEDULEUOF
                         FIELD1 = storeValues["FIELD1"];
                         FIELD6 = storeValues["FIELD6"];
                         FIELD7 = storeValues["FIELD7"];
-                        //string OK = "";
                         ADDTOTKMKTBSTOREDAILY(
                                                  ID
                                                 , FIELD1
@@ -4777,7 +3341,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void ADDTOUOFFORMEDUCATION(string DOC_NBR)
         {            
             try
@@ -4846,7 +3409,6 @@ namespace TKSCHEDULEUOF
                             int rowscounts = 0;
 
                             xmlDocqQuery.LoadXml(ds1.Tables["ds1"].Rows[0]["CURRENT_DOC"].ToString());
-                            //string LeaveType = xmlDoc.SelectSingleNode($"/Form/FormFieldValue/FieldItem[@fieldId='ID']").Attributes["fieldValue"].Value;
                             string APPLICANT = ds1.Tables["ds1"].Rows[0]["APPLICANT"].ToString();
 
                             //姓名(TrainUserName)
@@ -4899,7 +3461,6 @@ namespace TKSCHEDULEUOF
                             //對公司建議(Suggestion)
                             string Suggestion = "";
 
-
                             //建立userset子節點
                             XmlElement XMLELEUserSet = XMLDOC.CreateElement("UserSet");
                             XMLDOC.AppendChild(XMLELEUserSet);
@@ -4918,7 +3479,6 @@ namespace TKSCHEDULEUOF
                             {
                                 Form.SetAttribute("formVersionId", VERSION_ID);
                             }
-
 
                             //建立XML           
                             XmlElement form = xmlDoc.CreateElement("Form");
@@ -4958,8 +3518,6 @@ namespace TKSCHEDULEUOF
                             AddFieldItem(xmlDoc, formFieldValue, "TrainBrief", TrainBrief, fillerName, fillerUserGuid, account);
                             AddFieldItem(xmlDoc, formFieldValue, "TrainGained", TrainGained, fillerName, fillerUserGuid, account);
                             AddFieldItem(xmlDoc, formFieldValue, "Suggestion", Suggestion, fillerName, fillerUserGuid, account);
-
-
 
                             // 解密連線字串
                             SqlConnectionStringBuilder sqlsb2 = GETCONNSTRBUILDER("dbUOF");
@@ -5057,7 +3615,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void ADDTOUOFFORBUSINESSTRIPS(string DOC_NBR)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -5118,9 +3675,7 @@ namespace TKSCHEDULEUOF
 
                     XmlDocument xmlDocqQuery = new XmlDocument();
                     xmlDocqQuery.LoadXml(ds1.Tables["ds1"].Rows[0]["CURRENT_DOC"].ToString());
-                    //string LeaveType = xmlDoc.SelectSingleNode($"/Form/FormFieldValue/FieldItem[@fieldId='ID']").Attributes["fieldValue"].Value;
                     string APPLICANT = ds1.Tables["ds1"].Rows[0]["APPLICANT"].ToString();
-
 
                     //A01-01-009-01-A 出差報告單
                     //BTripUserName
@@ -5150,8 +3705,6 @@ namespace TKSCHEDULEUOF
                     string BTripPurpose = ds1.Tables["ds1"].Rows[0]["REMARK"].ToString();
                     //BTripContent
                     string BTripContent = "";
-
-
 
                     // 建立 XML 文件和根節點 Form
                     XmlDocument xmlDoc = new XmlDocument();
@@ -5194,18 +3747,10 @@ namespace TKSCHEDULEUOF
                     AddFieldItem(xmlDoc, formFieldValue, "BTripPurpose", BTripPurpose, fillerName, fillerUserGuid, account);
                     AddFieldItem(xmlDoc, formFieldValue, "BTripContent", BTripContent, fillerName, fillerUserGuid, account);
 
-
-
                     ////用ADDTACK，直接啟動起單
-                    //ADDTACK(Form);
 
-                    //ADD TO DB
                     ////string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
 
-                    //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                    //sqlConn = new SqlConnection(connectionString);
-
-                    //20210902密
                     SqlConnectionStringBuilder sqlsb2 = GETCONNSTRBUILDER("dbUOF");
 
                     String connectionString2;
@@ -5213,9 +3758,6 @@ namespace TKSCHEDULEUOF
                     connectionString2 = sqlConn.ConnectionString.ToString();
 
                     StringBuilder queryString = new StringBuilder();
-
-
-
 
                     queryString.AppendFormat(@" 
                                         INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
@@ -5299,12 +3841,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                // 你可以在這裡加入 log，例如： Console.WriteLine(ex.Message);
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPURTCPURTD", ex);
             }
 
             UPDATEPURTCUDF01();
         }
-
 
         public void ADD_PURTCPURTD_TB_WKF_EXTERNAL_TASK(string TC001, string TC002)
         {
@@ -5389,7 +3931,6 @@ namespace TKSCHEDULEUOF
             AddFieldItem(xmlDoc, formFieldValue, "TC038", DT.Rows[0]["TC038"].ToString(), fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, formFieldValue, "TC021", DT.Rows[0]["TC021"].ToString(), fillerName, fillerUserGuid, account);
           
-
             // 建立 DataGrid
             XmlElement tbField = AddFieldItem(xmlDoc, formFieldValue, "PURTD", "", fillerName, fillerUserGuid, account);
             XmlElement dataGrid = xmlDoc.CreateElement("DataGrid");
@@ -5402,19 +3943,15 @@ namespace TKSCHEDULEUOF
                 XmlElement row = xmlDoc.CreateElement("Row");
                 row.SetAttribute("order", rowIndex.ToString());
 
-                //AppendCellToRow(xmlDoc, row, od, "TD003");
                 AppendCellToRow(xmlDoc, row, od, "TB005");
                 AppendCellToRow(xmlDoc, row, od, "TD004");
                 AppendCellToRow(xmlDoc, row, od, "TD005");
                 AppendCellToRow(xmlDoc, row, od, "TD006");
-                //AppendCellToRow(xmlDoc, row, od, "TD007");
                 AppendCellToRow(xmlDoc, row, od, "TD008");
                 AppendCellToRow(xmlDoc, row, od, "TD009");
                 AppendCellToRow(xmlDoc, row, od, "TD010");
                 AppendCellToRow(xmlDoc, row, od, "TD011");
                 AppendCellToRow(xmlDoc, row, od, "TD012");
-                //AppendCellToRow(xmlDoc, row, od, "TD015");
-                //AppendCellToRow(xmlDoc, row, od, "TD019");
                 AppendCellToRow(xmlDoc, row, od, "TD026");
                 AppendCellToRow(xmlDoc, row, od, "TD027");
                 AppendCellToRow(xmlDoc, row, od, "TD028");
@@ -5483,6 +4020,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_PURTCPURTD_TB_WKF_EXTERNAL_TASK", ex);
                 // 建議加入例外日誌或處理 ex
             }
 
@@ -5504,7 +4043,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCHPURTCPURTD(string TC001, string TC002)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -5515,15 +4053,11 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -5775,7 +4309,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", TC001, TC002);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -5795,8 +4328,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTCPURTD", exLog);
                 return null;
             }
             finally
@@ -5845,8 +4380,9 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPURTEPURTF", ex);
                 // 建議可加入 log 紀錄錯誤訊息
-                // Console.WriteLine("NEWPURTEPURTF 發生錯誤：" + ex.Message);
             }
             finally
             {
@@ -5859,7 +4395,6 @@ namespace TKSCHEDULEUOF
             // 將已處理過的單據做標記
             UPDATEPURTEUDF01();
         }
-
 
         public void ADD_PURTEPURTF_TB_WKF_EXTERNAL_TASK(string TE001, string TE002, string TE003)
         {
@@ -5935,8 +4470,6 @@ namespace TKSCHEDULEUOF
             AddFieldItem(xmlDoc, formFieldValue, "TE045", DT.Rows[0]["TE045"].ToString(), fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, formFieldValue, "TE046", DT.Rows[0]["TE046"].ToString(), fillerName, fillerUserGuid, account);
 
-
-
             AddFieldItem(xmlDoc, formFieldValue, "PURTF", "", fillerName, fillerUserGuid, account);
             XmlElement dataGrid = xmlDoc.CreateElement("DataGrid");
             XmlNode detailsNode = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='PURTF']");
@@ -5948,20 +4481,16 @@ namespace TKSCHEDULEUOF
                 XmlElement row = xmlDoc.CreateElement("Row");
                 row.SetAttribute("order", rowIndex.ToString());
 
-                //AppendCellToRow(xmlDoc, row, od, "TF004");
                 AppendCellToRow(xmlDoc, row, od, "TF005");
                 AppendCellToRow(xmlDoc, row, od, "TF006");
                 AppendCellToRow(xmlDoc, row, od, "TF007");
-               // AppendCellToRow(xmlDoc, row, od, "TF008");
                 AppendCellToRow(xmlDoc, row, od, "TF009");
                 AppendCellToRow(xmlDoc, row, od, "TF010");
                 AppendCellToRow(xmlDoc, row, od, "TF011");
                 AppendCellToRow(xmlDoc, row, od, "TF012");
                 AppendCellToRow(xmlDoc, row, od, "TF013");
                 AppendCellToRow(xmlDoc, row, od, "TF014");
-                //AppendCellToRow(xmlDoc, row, od, "TF015");
                 AppendCellToRow(xmlDoc, row, od, "TF017");
-                //AppendCellToRow(xmlDoc, row, od, "TF018");
                 AppendCellToRow(xmlDoc, row, od, "TF021");
                 AppendCellToRow(xmlDoc, row, od, "TF022");
                 AppendCellToRow(xmlDoc, row, od, "TF030");
@@ -5998,18 +4527,10 @@ namespace TKSCHEDULEUOF
                 rowIndex++;
             }
 
-
-
             ////用ADDTACK，直接啟動起單
-            //ADDTACK(Form);
 
-            //ADD TO DB
             ////string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
 
-            //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-            //sqlConn = new SqlConnection(connectionString);
-
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
@@ -6040,9 +4561,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_PURTEPURTF_TB_WKF_EXTERNAL_TASK", exLog);
             }
             finally
             {
@@ -6348,6 +4870,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTEPURTF", ex);
                 // 記錄錯誤（可改成你自己的 logging）
                 Console.WriteLine("SEARCHPURTEPURTF Error: " + ex.Message);
                 return null;
@@ -6519,7 +5043,6 @@ namespace TKSCHEDULEUOF
                 // 解密連線字串
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
                
-
                 StringBuilder sbSql = new StringBuilder();
                 sbSql.AppendLine(@"
                                     SELECT TL001, TL002, UDF01
@@ -6552,15 +5075,14 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPURTLPURTMPURTN", ex);
                 Console.WriteLine("發生錯誤：" + ex.Message);
             }
 
             // 無論是否成功，都執行更新
             UPDATEPURTLUDF01();
         }
-
-
-
 
         public void ADD_PURTLPURTMPURTN_TB_WKF_EXTERNAL_TASK(string TL001, string TL002)
         {
@@ -6733,6 +5255,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTLPURTMPURTN", ex);
                 // TODO: 加入錯誤記錄 (Log)
                 // ex.Message 或 ex.ToString()
                 dt.Clear(); // 出錯回傳空資料表
@@ -6740,7 +5264,6 @@ namespace TKSCHEDULEUOF
 
             return dt;
         }
-
 
         public void UPDATEPURTLUDF01()
         {
@@ -6784,62 +5307,7 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-        public void ADDPURMBPURMC()
-        {
-            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlTransaction tran = null;
-            SqlCommand cmd = new SqlCommand();
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sqlConn.Close();
-                sqlConn.Open();
-                tran = sqlConn.BeginTransaction();
-
-                sbSql.Clear();
-
-                sbSql.AppendFormat(@"
-                                 
-                                    ");
-
-                cmd.Connection = sqlConn;
-                cmd.CommandTimeout = 60;
-                cmd.CommandText = sbSql.ToString();
-                cmd.Transaction = tran;
-                result = cmd.ExecuteNonQuery();
-
-                if (result == 0)
-                {
-                    tran.Rollback();    //交易取消
-                }
-                else
-                {
-                    tran.Commit();      //執行交易  
-                }
-
-            }
-            catch
-            {
-
-            }
-
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        //PURA0.進貨-原物料品質驗收單
+//PURA0.進貨-原物料品質驗收單
         public void NEWPURTGPURTH()
         {
             try
@@ -6873,7 +5341,6 @@ namespace TKSCHEDULEUOF
                                 string tg002 = dr["TG002"].ToString().Trim();
 
                                 // 根據你業務邏輯選擇一個方法
-                                // ADD_PURTGPURTH_TB_WKF_EXTERNAL_TASK(tg001, tg002);
                                 ADD_PURTGPURTH_TB_WKF_EXTERNAL_TASK2(tg001, tg002);
                             }
                         }
@@ -6882,6 +5349,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPURTGPURTH", ex);
                 // 建議寫入 log 或回傳錯誤訊息
                 Console.WriteLine("錯誤發生：" + ex.Message);
             }
@@ -7094,558 +5563,17 @@ namespace TKSCHEDULEUOF
                     connection.Close();
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_PURTGPURTH_TB_WKF_EXTERNAL_TASK2", exLog);
             }
             finally
             {
             }
         }
 
-
-
-        public void ADD_PURTGPURTH_TB_WKF_EXTERNAL_TASK(string TG001, string TG002)
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-
-            DataTable DT = SEARCHPURTGPURTH(TG001, TG002);
-            DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["CREATOR"].ToString());
-
-            string account = DT.Rows[0]["CREATOR"].ToString();
-            string groupId = DT.Rows[0]["GROUP_ID"].ToString();
-            string jobTitleId = DT.Rows[0]["TITLE_ID"].ToString();
-            string fillerName = DT.Rows[0]["MV002"].ToString();
-            string fillerUserGuid = DT.Rows[0]["USER_GUID"].ToString();
-
-            string DEPNAME = DTUPFDEP.Rows[0]["DEPNAME"].ToString();
-            string DEPNO = DTUPFDEP.Rows[0]["DEPNO"].ToString();
-
-            string EXTERNAL_FORM_NBR = DT.Rows[0]["TG001"].ToString().Trim() + DT.Rows[0]["TG002"].ToString().Trim();
-
-            int rowscounts = 0;
-
-            XmlDocument xmlDoc = new XmlDocument();
-            //建立根節點
-            XmlElement Form = xmlDoc.CreateElement("Form");
-
-            //正式的id
-            string PURTGID = SEARCHFORM_UOF_VERSION_ID("PUR60.進貨單");
-
-            if (!string.IsNullOrEmpty(PURTGID))
-            {
-                Form.SetAttribute("formVersionId", PURTGID);
-            }
-
-
-            Form.SetAttribute("urgentLevel", "2");
-            //加入節點底下
-            xmlDoc.AppendChild(Form);
-
-            ////建立節點Applicant
-            XmlElement Applicant = xmlDoc.CreateElement("Applicant");
-            Applicant.SetAttribute("account", account);
-            Applicant.SetAttribute("groupId", groupId);
-            Applicant.SetAttribute("jobTitleId", jobTitleId);
-            //加入節點底下
-            Form.AppendChild(Applicant);
-
-            //建立節點 Comment
-            XmlElement Comment = xmlDoc.CreateElement("Comment");
-            Comment.InnerText = "申請者意見";
-            //加入至節點底下
-            Applicant.AppendChild(Comment);
-
-            //建立節點 FormFieldValue
-            XmlElement FormFieldValue = xmlDoc.CreateElement("FormFieldValue");
-            //加入至節點底下
-            Form.AppendChild(FormFieldValue);
-
-            //建立節點FieldItem
-            //ID 表單編號	
-            XmlElement FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "ID");
-            FieldItem.SetAttribute("fieldValue", "");
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG001	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG001");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG001"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG002	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG002");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG002"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG003	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG003");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG003"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG004	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG004");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG004"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG005	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG005");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG005"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG021	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG021");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG021"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG022	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG022");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG022"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG009	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG009");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG009"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG010	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG010");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG010"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG011	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG011");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG011"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG017	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG017");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG017"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG019	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG019");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG019"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG020	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG020");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG020"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG007	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG007");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG007"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG008	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG008");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG008"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點FieldItem
-            //TG016	
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "TG016");
-            FieldItem.SetAttribute("fieldValue", DT.Rows[0]["TG016"].ToString());
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-
-
-            //DataGrid
-            //建立節點FieldItem
-            //PURTH
-            FieldItem = xmlDoc.CreateElement("FieldItem");
-            FieldItem.SetAttribute("fieldId", "PURTH");
-            FieldItem.SetAttribute("fieldValue", "");
-            FieldItem.SetAttribute("realValue", "");
-            FieldItem.SetAttribute("enableSearch", "True");
-            FieldItem.SetAttribute("fillerName", fillerName);
-            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
-            FieldItem.SetAttribute("fillerAccount", account);
-            FieldItem.SetAttribute("fillSiteId", "");
-            //加入至members節點底下
-            FormFieldValue.AppendChild(FieldItem);
-
-            //建立節點 DataGrid
-            XmlElement DataGrid = xmlDoc.CreateElement("DataGrid");
-            //DataGrid 加入至 TB 節點底下
-            XmlNode PURTD = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='PURTH']");
-            PURTD.AppendChild(DataGrid);
-
-
-            foreach (DataRow od in DT.Rows)
-            {
-                // 新增 Row
-                XmlElement Row = xmlDoc.CreateElement("Row");
-                Row.SetAttribute("order", (rowscounts).ToString());
-
-                //Row	TH003
-                XmlElement Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH003");
-                Cell.SetAttribute("fieldValue", od["TH003"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH004
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH004");
-                Cell.SetAttribute("fieldValue", od["TH004"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH005
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH005");
-                Cell.SetAttribute("fieldValue", od["TH005"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH006
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH006");
-                Cell.SetAttribute("fieldValue", od["TH006"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH007
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH007");
-                Cell.SetAttribute("fieldValue", od["TH007"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH008
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH008");
-                Cell.SetAttribute("fieldValue", od["TH008"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH009
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH009");
-                Cell.SetAttribute("fieldValue", od["TH009"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH010
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH010");
-                Cell.SetAttribute("fieldValue", od["TH010"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH011
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH011");
-                Cell.SetAttribute("fieldValue", od["TH011"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH012
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH012");
-                Cell.SetAttribute("fieldValue", od["TH012"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH013
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH013");
-                Cell.SetAttribute("fieldValue", od["TH013"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH014
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH014");
-                Cell.SetAttribute("fieldValue", od["TH014"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH015
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH015");
-                Cell.SetAttribute("fieldValue", od["TH015"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH016
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH016");
-                Cell.SetAttribute("fieldValue", od["TH016"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-                //Row	TH017
-                Cell = xmlDoc.CreateElement("Cell");
-                Cell.SetAttribute("fieldId", "TH017");
-                Cell.SetAttribute("fieldValue", od["TH017"].ToString());
-                Cell.SetAttribute("realValue", "");
-                Cell.SetAttribute("customValue", "");
-                Cell.SetAttribute("enableSearch", "True");
-                //Row
-                Row.AppendChild(Cell);
-
-
-
-
-
-                rowscounts = rowscounts + 1;
-
-                //DataGrid PURTM
-                XmlNode DataGridS = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='PURTH']/DataGrid");
-                DataGridS.AppendChild(Row);
-
-            }
-
-
-            ////用ADDTACK，直接啟動起單
-            //ADDTACK(Form);
-
-            //ADD TO DB
-            ////string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
-
-            //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-            //sqlConn = new SqlConnection(connectionString);
-
-            //20210902密
-            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-            String connectionString;
-            sqlConn = new SqlConnection(sqlsb.ConnectionString);
-            connectionString = sqlConn.ConnectionString.ToString();
-
-            StringBuilder queryString = new StringBuilder();
-
-
-
-
-            queryString.AppendFormat(@" INSERT INTO [{0}].dbo.TB_WKF_EXTERNAL_TASK
-                                         (EXTERNAL_TASK_ID,FORM_INFO,STATUS,EXTERNAL_FORM_NBR)
-                                        VALUES (NEWID(),@XML,2,'{1}')
-                                        ", DBNAME, EXTERNAL_FORM_NBR);
-
-            try
-            {
-                using (SqlConnection connection = new SqlConnection(connectionString))
-                {
-
-                    SqlCommand command = new SqlCommand(queryString.ToString(), connection);
-                    command.Parameters.Add("@XML", SqlDbType.NVarChar).Value = Form.OuterXml;
-
-                    command.Connection.Open();
-
-                    int count = command.ExecuteNonQuery();
-
-                    connection.Close();
-                    connection.Dispose();
-
-                }
-            }
-            catch
-            {
-
-            }
-            finally
-            {
-
-            }
-        }
-
-        public DataTable SEARCHPURTGPURTH(string TG001, string TG002)
+public DataTable SEARCHPURTGPURTH(string TG001, string TG002)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
@@ -7655,15 +5583,11 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -7957,7 +5881,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", TG001, TG002);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -7977,8 +5900,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTGPURTH", exLog);
                 return null;
             }
             finally
@@ -8027,7 +5952,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 例外處理，可視需求記錄日誌
-                // e.g. Logger.LogError("UPDATEPURTGUDF01 發生錯誤", ex);
                 throw;  // 視需求可選擇重拋或自行處理
             }
         }
@@ -8074,13 +5998,11 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                // 可加入錯誤日誌，例如 Logger.LogError("NEWBOMTABOMTBBOMTC 失敗", ex);
                 throw;
             }
 
             UPDATEBOMTAUDF01();
         }
-
 
         public void ADD_BOMTABOMTBBOMTC_TB_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
@@ -8118,7 +6040,6 @@ namespace TKSCHEDULEUOF
             {
                 Form.SetAttribute("formVersionId", FORMID);
             }
-
 
             Form.SetAttribute("urgentLevel", "2");
             //加入節點底下
@@ -8158,7 +6079,6 @@ namespace TKSCHEDULEUOF
             XmlElement DataGrid = xmlDoc.CreateElement("DataGrid");
             XmlNode PURTD = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='BOMTBTC']");
             PURTD.AppendChild(DataGrid);
-
 
             foreach (DataRow od in DT.Rows)
             {
@@ -8255,7 +6175,6 @@ namespace TKSCHEDULEUOF
                 DataGridS.AppendChild(Row);
             }
 
-
             // 解密連線
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
@@ -8301,15 +6220,11 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -8378,7 +6293,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", TA001, TA002);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -8398,8 +6312,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHBOMTABOMTBBOMTC", exLog);
                 return null;
             }
             finally
@@ -8447,7 +6363,6 @@ namespace TKSCHEDULEUOF
             {
                 // 這裡可以記錄錯誤訊息或拋出
                 tran?.Rollback();
-                // 例如: Log.Error(ex.ToString());
                 throw; // 或視情況可改成不拋出，只記錄
             }
             finally
@@ -8462,7 +6377,6 @@ namespace TKSCHEDULEUOF
                 }
             }
         }
-
 
         public void ADDTKQCUOFQCPURTGPURTH()
         {
@@ -8526,150 +6440,11 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                // 可加入錯誤日誌，例如 Logger.LogError("NEWBOMTABOMTBBOMTC 失敗", ex);
                 throw;
             }
         }
 
-        public DataTable SEARCHUOFQCPURTGPURTH()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            string THISYEARS = DateTime.Now.ToString("yyyy");
-            //取西元年後2位
-            THISYEARS = THISYEARS.Substring(2, 2);
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-
-                //是門市督導單STORE
-                //核準過TASK_RESULT='0'
-                sbSql.AppendFormat(@"  
-                                    SELECT DOC_NBR
-                                    FROM [UOF].DBO.TB_WKF_TASK 
-                                    WHERE DOC_NBR LIKE 'PURTH{0}%'
-                                    AND TASK_RESULT='0'
-                                    UNION ALL
-                                    SELECT 'PURTH220800003'
-
-
-                                    ", THISYEARS);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        public DataTable SEARCHTKQCUOFQCPURTGPURTH()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            string THISYEARS = DateTime.Now.ToString("yyyy");
-            //取西元年後2位
-            THISYEARS = THISYEARS.Substring(2, 2);
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                //UNION ALL 
-                //SELECT 'A'
-                //避免回傳NULL
-
-                sbSql.AppendFormat(@"  
-                                    SELECT [ID] AS 'DOC_NBR'
-                                    FROM [TKQC].[dbo].[UOFQCPURTGPURTH]
-                                    WHERE [ID] LIKE 'PURTH{0}%'
-                                    UNION ALL 
-                                    SELECT 'A'
-                                    ", THISYEARS);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        public void SEARCHUOFQCPURTGPURTH_TB_WKF_TASK(string DOC_NBR)
+public void SEARCHUOFQCPURTGPURTH_TB_WKF_TASK(string DOC_NBR)
         {
             try
             {
@@ -8798,6 +6573,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFQCPURTGPURTH_TB_WKF_TASK", ex);
                 // 建議加上 Log 或錯誤處理
                 Console.WriteLine("發生錯誤：" + ex.Message);
             }
@@ -8890,12 +6667,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDTOTKQCUOFQCPURTGPURTH", ex);
                 // 顯示或記錄錯誤
                 Console.WriteLine("外部錯誤：" + ex.Message);
-                // 或 Log(ex.ToString());
             }
         }
-
 
         public void UPDATE_UOFQCPURTGPURTH_Applicantname()
         {
@@ -8905,10 +6682,7 @@ namespace TKSCHEDULEUOF
             SqlCommand cmd = new SqlCommand();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -8946,9 +6720,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_UOFQCPURTGPURTH_Applicantname", exLog);
             }
 
             finally
@@ -9057,7 +6832,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void ADD_MOCTAMOCTB_TB_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
             DataTable DT = SEARCHMOCTAMOCTB(TA001, TA002);
@@ -9153,7 +6927,6 @@ namespace TKSCHEDULEUOF
                 }
             }
         }
-
 
         public DataTable SEARCHMOCTAMOCTB(string TA001, string TA002)
         {
@@ -9339,7 +7112,6 @@ namespace TKSCHEDULEUOF
                 sqlConn.Close();
             }
         }
-
 
         public void ADD_MOCTOMOCTP_TB_WKF_EXTERNAL_TASK(string TO001, string TO002)
         {
@@ -9585,7 +7357,6 @@ namespace TKSCHEDULEUOF
             UPDATEACRTAUDF01();
         }
 
-
         public void UPDATEACRTAUDF01()
         {
             SqlConnection sqlConn = null;
@@ -9623,7 +7394,6 @@ namespace TKSCHEDULEUOF
                 else
                 {
                     tran.Commit();
-                    //Console.WriteLine($"成功更新 {result} 筆資料，交易已提交。");
                 }
             }
             catch (Exception ex)
@@ -9646,7 +7416,6 @@ namespace TKSCHEDULEUOF
                 cmd.Dispose();
             }
         }
-
 
         public void ADD_ACRTAACRTB_TB_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
@@ -9773,7 +7542,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCHACRTAACRTB(string TA001, string TA002)
         {
             DataSet ds1 = new DataSet();
@@ -9831,7 +7599,6 @@ namespace TKSCHEDULEUOF
                 return null;
             }
         }
-
 
         //ERP收款單 >轉入UOF簽核
         public void ADDUOFACRTCACRTD()
@@ -9891,8 +7658,6 @@ namespace TKSCHEDULEUOF
             UPDATEACRTCUDF01();
         }
 
-
-
         public void UPDATEACRTCUDF01()
         {
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
@@ -9932,7 +7697,6 @@ namespace TKSCHEDULEUOF
                 }
             }
         }
-
 
         public void ADD_ACRTCACRTD_TB_WKF_EXTERNAL_TASK(string TC001, string TC002)
         {
@@ -10022,12 +7786,10 @@ namespace TKSCHEDULEUOF
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
-
             string sql = $@"
                         INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
                         (EXTERNAL_TASK_ID, FORM_INFO, STATUS, EXTERNAL_FORM_NBR)
                         VALUES (NEWID(), @XML, 2, @EXTERNAL_FORM_NBR)";
-
 
             try
             {
@@ -10046,7 +7808,6 @@ namespace TKSCHEDULEUOF
                 throw;
             }
         }
-
 
         public DataTable SEARCHACRTCACRTD(string TC001, string TC002)
         {
@@ -10110,7 +7871,6 @@ namespace TKSCHEDULEUOF
             {
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
  
-
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
                     string query = @"
@@ -10148,15 +7908,12 @@ namespace TKSCHEDULEUOF
             UPDATEACPTAUDF01();
         }
 
-
-
         public void UPDATEACPTAUDF01()
         {
             try
             {
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
           
-
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
                     sqlConn.Open();
@@ -10321,7 +8078,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable  SEARCHACPTAACPTB(string TA001, string TA002)
         {
             try
@@ -10419,8 +8175,6 @@ namespace TKSCHEDULEUOF
             UPDATEACPTCUDF01();
         }
 
-
-
         public void UPDATEACPTCUDF01()
         {
             try
@@ -10459,7 +8213,6 @@ namespace TKSCHEDULEUOF
                 throw new Exception("更新 ACPTC.UDF01 發生錯誤：" + ex.Message, ex);
             }
         }
-
 
         public void ADD_ACPTCACPTD_TB_WKF_EXTERNAL_TASK(string TC001, string TC002)
         {
@@ -10674,14 +8427,12 @@ namespace TKSCHEDULEUOF
             UPDATEACTTAUDF01();
         }
 
-
         public void UPDATEACTTAUDF01()
         {
             try
             {
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
          
-
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
                     sqlConn.Open();
@@ -10714,7 +8465,6 @@ namespace TKSCHEDULEUOF
                 throw new Exception("UPDATEACTTAUDF01 發生錯誤：" + ex.Message, ex);
             }
         }
-
 
         public void ADD_ACTTAACTTB_TB_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
@@ -10763,7 +8513,6 @@ namespace TKSCHEDULEUOF
             Form.AppendChild(FormFieldValue);
 
             // 建立多個 FieldItem
-            //範例code AddFieldItem(xmlDoc, FormFieldValue, "TC001", DT.Rows[0]["TC001"].ToString(), fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, FormFieldValue, "ID", "", fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, FormFieldValue, "TA001", DT.Rows[0]["TA001"].ToString(), fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, FormFieldValue, "TA002", DT.Rows[0]["TA002"].ToString(), fillerName, fillerUserGuid, account);
@@ -10797,7 +8546,6 @@ namespace TKSCHEDULEUOF
                 XmlElement Row = xmlDoc.CreateElement("Row");
                 Row.SetAttribute("order", rowscounts.ToString());
 
-                //範例code AppendCellToRow(xmlDoc, Row, od, "TD001");
                 AppendCellToRow(xmlDoc, Row, od, "TB001");
                 AppendCellToRow(xmlDoc, Row, od, "TB002");
                 AppendCellToRow(xmlDoc, Row, od, "TB003");
@@ -10857,8 +8605,6 @@ namespace TKSCHEDULEUOF
                 throw;
             }
         }
-
-
 
         public DataTable SEARCHACTTAACTTB(string TA001, string TA002)
         {
@@ -10921,7 +8667,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 string sql = @"
@@ -10955,6 +8700,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDUOFQCINVTAINVTB", ex);
                 // 保持原本行為，可選擇記錄例外
                 System.Diagnostics.Debug.WriteLine($"ADDUOFQCINVTAINVTB error: {ex}");
             }
@@ -10963,12 +8710,10 @@ namespace TKSCHEDULEUOF
             UPDATEQCINVTAINVTBUDF01();
         }
 
-
         public void UPDATEQCINVTAINVTBUDF01()
         {
             try
             {
-                // 20210902 密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 // 保持原本 SQL 不變
@@ -11004,11 +8749,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATEQCINVTAINVTBUDF01", ex);
                 // 與原本行為一致：捕捉但不拋出，可視需要記錄
                 System.Diagnostics.Debug.WriteLine($"UPDATEQCINVTAINVTBUDF01 error: {ex}");
             }
         }
-
 
         public void ADD_QCINVTAINVTB_TB_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
@@ -11139,12 +8885,13 @@ namespace TKSCHEDULEUOF
                     command.ExecuteNonQuery();
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_QCINVTAINVTB_TB_WKF_EXTERNAL_TASK", exLog);
                 // 可視需求加 logging
             }
         }
-
 
         public DataTable SEARCHQCINVTAINVTB(string TA001, string TA002)
         {
@@ -11217,6 +8964,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHQCINVTAINVTB", ex);
                 // 可選擇記錄例外
                 System.Diagnostics.Debug.WriteLine($"SEARCHQCINVTAINVTB error: {ex}");
                 return null;
@@ -11270,7 +9019,6 @@ namespace TKSCHEDULEUOF
             UPDATECOPTAUDF01();
         }
 
-
         public void UPDATECOPTAUDF01()
         {
             try
@@ -11313,7 +9061,6 @@ namespace TKSCHEDULEUOF
                 // 建議加上 Log 記錄錯誤
             }
         }
-
 
         public void ADD_COPTACOPTBCOPTC_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
@@ -11423,7 +9170,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCHCOPTACOPTBCOPTC(string TA001, string TA002)
         {
             try
@@ -11491,7 +9237,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         //ERP資產資料>轉入UOF簽核
         public void ADDUOFASTMBASTMC()
         {
@@ -11531,7 +9276,6 @@ namespace TKSCHEDULEUOF
 
             UPDATEASTMBASTMCUDF01();
         }
-
 
         public void UPDATEASTMBASTMCUDF01()
         {
@@ -11683,7 +9427,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCHASTMBASTMC(string MB001)
         {
             try
@@ -11740,7 +9483,6 @@ namespace TKSCHEDULEUOF
                 return null;
             }
         }
-
 
         public void ADD_TO_UOF_QC1001()
         {
@@ -11823,12 +9565,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_QC1002", ex);
                 Console.WriteLine("錯誤: " + ex.Message);
                 return null;
             }
         }
-
-
 
         //找出表單建立者
         public DataTable FIND_TB_EB_USER(string USER_GUID)
@@ -11878,6 +9620,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_TB_EB_USER", ex);
                 Console.WriteLine("錯誤: " + ex.Message);
                 return null;
             }
@@ -11978,7 +9722,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable FIND_QC1002_DETAILS(string DOC_NBR)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -11990,20 +9733,13 @@ namespace TKSCHEDULEUOF
             try
             {
 
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
-
                 sbSql.Clear();
                 sbSqlQuery.Clear();
-
-                
 
                 sbSql.AppendFormat(@"  
                                     WITH TEMP AS (
@@ -12047,7 +9783,6 @@ namespace TKSCHEDULEUOF
 
                                     ", DOC_NBR);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -12066,8 +9801,10 @@ namespace TKSCHEDULEUOF
                     return null;
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_QC1002_DETAILS", exLog);
                 return null;
             }
         }
@@ -12138,85 +9875,13 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_UOF_QC1001_ATTACH_ID", ex);
                 Console.WriteLine("錯誤: " + ex.Message);
             }
         }
 
-
-        //DOC_NBR新增到[TKQC].[dbo].[TBUOFQC1002HCECK]
-        public void ADD_TO_TBUOFQC1002HCECK(DataTable DT)
-        {
-            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlTransaction tran = null;
-            SqlCommand cmd = new SqlCommand();
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sqlConn.Close();
-                sqlConn.Open();
-                tran = sqlConn.BeginTransaction();
-
-                sbSql.Clear();
-
-                foreach (DataRow DR in DT.Rows)
-                {
-                    sbSql.AppendFormat(@"                                    
-                                        INSERT INTO [TKQC].[dbo].[TBUOFQC1002HCECK]
-                                        (
-                                        [DOC_NBR]
-                                        )
-                                        VALUES
-                                        (
-                                        '{0}'
-                                        )
-
-                                    ", DR["DOC_NBR"].ToString()
-                                    );
-                }
-
-                sbSql.AppendFormat(@"                                    
-                                    
-                                    "
-                                    );
-
-                cmd.Connection = sqlConn;
-                cmd.CommandTimeout = 60;
-                cmd.CommandText = sbSql.ToString();
-                cmd.Transaction = tran;
-                result = cmd.ExecuteNonQuery();
-
-                if (result == 0)
-                {
-                    tran.Rollback();    //交易取消
-                }
-                else
-                {
-                    tran.Commit();      //執行交易  
-                }
-
-            }
-            catch
-            {
-
-            }
-
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        public void NEWBUYITEM()
+public void NEWBUYITEM()
         {
             DataTable dtResult = new DataTable();
 
@@ -12268,145 +9933,7 @@ namespace TKSCHEDULEUOF
             }
         }
 
-        public DataTable SEARCHUOFGA()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            string THISYEARS = DateTime.Now.ToString("yyyy");
-            //取西元年後2位
-            THISYEARS = THISYEARS.Substring(2, 2);
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-
-                //是門市督導單STORE
-                //核準過TASK_RESULT='0'
-                sbSql.AppendFormat(@"  
-                                     SELECT DOC_NBR
-                                     FROM [UOF].DBO.TB_WKF_TASK 
-                                     WHERE DOC_NBR LIKE 'GA1003{0}%'
-                                     AND TASK_RESULT='0'
-                                        UNION ALL 
-                                        SELECT 'GA1003230100002'
-                                    ", THISYEARS);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        public DataTable SEARCHBUYITEM()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            string THISYEARS = DateTime.Now.ToString("yyyy");
-            //取西元年後2位
-            THISYEARS = THISYEARS.Substring(2, 2);
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                //UNION ALL 
-                //SELECT 'A'
-                //避免回傳NULL
-
-                sbSql.AppendFormat(@"  
-                                    SELECT [DOC_NBR]
-                                    FROM  [TKGAFFAIRS].[dbo].[BUYITEM]
-                                    WHERE [DOC_NBR] LIKE 'GA1003{0}%'
-                                    UNION ALL 
-									SELECT 'A'
-                                    ", THISYEARS);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-
-
-        //找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
+//找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
         //從xmlDoc找出各節點的Attributes
         public void SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003(string DOC_NBR)
         {
@@ -12480,8 +10007,6 @@ namespace TKSCHEDULEUOF
                         string unit = dr["UNIT"].ToString();
 
                         // 你可以在這裡呼叫 ADDBUYITEM(...) 或處理後續邏輯
-                        // string STATUS = "1.詢價中";
-                        // ADDBUYITEM(buyDates, buyNo, name, dep, buyName, spec, vendor, num, unit, inDates, STATUS, docNbr);
                     }
                 }
             }
@@ -12495,65 +10020,7 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-        public void ADDBUYITEM(
-            string BUYDATES, string BUYNO, string NAME, string DEP, string BUYNAME,
-            string SPEC, string VENDOR, string NUM, string UNIT,
-            string INDATES, string STATUS, string DOC_NBR)
-        {
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-                {
-                    sqlConn.Open();
-                    using (SqlTransaction tran = sqlConn.BeginTransaction())
-                    using (SqlCommand cmd = sqlConn.CreateCommand())
-                    {
-                        cmd.Transaction = tran;
-                        cmd.CommandTimeout = 60;
-                        cmd.CommandText = @"
-                                            INSERT INTO [TKGAFFAIRS].[dbo].[BUYITEM]
-                                            ([BUYDATES],[BUYNO],[NAME],[DEP],[BUYNAME],[SPEC],[VENDOR],[NUM],[UNIT],[INDATES],[STATUS],[DOC_NBR])
-                                            VALUES (@BUYDATES,@BUYNO,@NAME,@DEP,@BUYNAME,@SPEC,@VENDOR,@NUM,@UNIT,@INDATES,@STATUS,@DOC_NBR)
-                                        ";
-
-                        cmd.Parameters.AddWithValue("@BUYDATES", BUYDATES);
-                        cmd.Parameters.AddWithValue("@BUYNO", BUYNO);
-                        cmd.Parameters.AddWithValue("@NAME", NAME);
-                        cmd.Parameters.AddWithValue("@DEP", DEP);
-                        cmd.Parameters.AddWithValue("@BUYNAME", BUYNAME);
-                        cmd.Parameters.AddWithValue("@SPEC", SPEC);
-                        cmd.Parameters.AddWithValue("@VENDOR", VENDOR);
-                        cmd.Parameters.AddWithValue("@NUM", NUM);
-                        cmd.Parameters.AddWithValue("@UNIT", UNIT);
-                        cmd.Parameters.AddWithValue("@INDATES", INDATES);
-                        cmd.Parameters.AddWithValue("@STATUS", STATUS);
-                        cmd.Parameters.AddWithValue("@DOC_NBR", DOC_NBR);
-
-                        int result = cmd.ExecuteNonQuery();
-
-                        if (result == 0)
-                        {
-                            tran.Rollback();
-                        }
-                        else
-                        {
-                            tran.Commit();
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"發生錯誤：{ex.Message}");
-            }
-        }
-
-
-
-        public DataTable SEARCH_UOF_GRAFFIRS_1003()
+public DataTable SEARCH_UOF_TB_EB_USER(string NAME)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
@@ -12562,13 +10029,9 @@ namespace TKSCHEDULEUOF
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
 
-
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -12577,86 +10040,12 @@ namespace TKSCHEDULEUOF
                 sbSql.Clear();
                 sbSqlQuery.Clear();
 
-
-                //AND DOC_NBR = 'GA1003230300113'
-                sbSql.AppendFormat(@"  
-                                    SELECT DOC_NBR
-                                    FROM [UOF].[dbo].TB_WKF_TASK,[UOF].dbo.TB_WKF_FORM,[UOF].dbo.TB_WKF_FORM_VERSION
-                                    WHERE TB_WKF_TASK.FORM_VERSION_ID=TB_WKF_FORM_VERSION.FORM_VERSION_ID
-                                    AND TB_WKF_FORM.FORM_ID=TB_WKF_FORM_VERSION.FORM_ID
-                                    AND TB_WKF_TASK.TASK_STATUS='2' AND TB_WKF_TASK.TASK_RESULT='0'
-                                    AND TB_WKF_FORM.FORM_NAME='1003.雜項請購單'
-                                    AND DOC_NBR NOT IN (SELECT  EXTERNAL_FORM_NBR FROM [UOF].[dbo].[TB_WKF_EXTERNAL_TASK] WHERE STATUS IN ('1','2')  AND ISNULL(EXTERNAL_FORM_NBR,'')<>'') 
-                                    AND DOC_NBR>='GA1003230100138'
-                        
-                                    ORDER BY DOC_NBR
-                                    ");
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-      
-
-        public DataTable SEARCH_UOF_TB_EB_USER(string NAME)
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-
-                //AND DOC_NBR = 'GA1003230300113'
                 sbSql.AppendFormat(@"  
                                     SELECT USER_GUID,NAME
                                     FROM [UOF].[dbo].[TB_EB_USER] 
                                     WHERE [TB_EB_USER].NAME='{0}'
                                     ", NAME);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -12676,8 +10065,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_UOF_TB_EB_USER", exLog);
                 return null;
             }
             finally
@@ -12685,7 +10076,6 @@ namespace TKSCHEDULEUOF
                 sqlConn.Close();
             }
         }
-
 
         public void ADD_GRAFFAIRS_1005_TB_WKF_EXTERNAL_TASK(
             string USER_GUID, string DOC_NBR,
@@ -12822,7 +10212,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCHUOFUSERDEP(string USER_GUID)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -12833,10 +10222,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -12884,7 +10270,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", USER_GUID);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -12904,8 +10289,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFUSERDEP", exLog);
                 return null;
             }
             finally
@@ -12923,10 +10310,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -12956,7 +10340,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", DEFAUL_NAME);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -12976,8 +10359,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFUSERDEP_Defalut", exLog);
                 return null;
             }
             finally
@@ -13029,7 +10414,6 @@ namespace TKSCHEDULEUOF
                 }
             }
         }
-
 
         //找出昨天，已核單完成的採購單-1005.雜項採購單
         public DataTable SEARCHUOF_GRAFFAIRS_1005()
@@ -13104,12 +10488,13 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOF_GRAFFAIRS_1005", ex);
                 // 建議 log 錯誤，方便 debug
                 Console.WriteLine("SEARCHUOF_GRAFFAIRS_1005 error: " + ex.Message);
                 return null;
             }
         }
-
 
         public void ADD_TO_TKGAFFAIRS_BUYITEMREPORTS(
              string ID, string GA001, string GA002, string GA003, string GA004,
@@ -13189,7 +10574,6 @@ namespace TKSCHEDULEUOF
                 WRITELOG("ADD_TO_TKGAFFAIRS_BUYITEMREPORTS", ex);
             }
         }
-
 
         public void ADDUOFASTMBASTMCASTTCASTTD()
         {
@@ -13393,8 +10777,6 @@ namespace TKSCHEDULEUOF
                 // 例外處理，可擴充
             }
         }
-
-
 
         public DataTable SEARCH_ASTTC(string TC001, string TC002)
         {
@@ -13661,7 +11043,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議加上日誌或例外處理
-                // e.g. Log.Error("更新 ASTTC UDF01 發生錯誤", ex);
                 throw;
             }
         }
@@ -13716,7 +11097,6 @@ namespace TKSCHEDULEUOF
             AddFieldItem(xmlDoc, FormFieldValue, "MB002", DT.Rows[0]["MB002"].ToString().Trim(), fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, FormFieldValue, "MB003", DT.Rows[0]["MB003"].ToString().Trim(), fillerName, fillerUserGuid, account);
 
- 
             // DataGrid 節點
             AddFieldItem(xmlDoc, FormFieldValue, "DETAILS", "", fillerName, fillerUserGuid, account);
             XmlElement DataGrid = xmlDoc.CreateElement("DataGrid");
@@ -13766,8 +11146,6 @@ namespace TKSCHEDULEUOF
             }
 
         }
-
-
 
         public DataTable SEARCH_ASTTC_ACTI07(string TC001, string TC002)
         {
@@ -14006,7 +11384,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_ASTTC_UDF01_ACTI08()
         {
             try
@@ -14165,7 +11542,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCH_ASTTC_ACTI08(string TC001, string TC002)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -14225,7 +11601,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         //ERP資產出售>轉入UOF簽核
         public void ADDUOFASTMBASTMCASTTCASTTD_ACTI09()
         {
@@ -14284,7 +11659,6 @@ namespace TKSCHEDULEUOF
             // 更新 UDF01 狀態
             UPDATE_ASTTC_UDF01_ACTI09();
         }
-
 
         public void UPDATE_ASTTC_UDF01_ACTI09()
         {
@@ -14455,8 +11829,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-
         public DataTable SEARCH_ASTTC_ACTI09(string TC001, string TC002)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -14569,7 +11941,6 @@ namespace TKSCHEDULEUOF
             // 更新 ASTTC 的 UDF01 狀態
             UPDATE_ASTTC_UDF01_ACTI10();
         }
-
 
         public void UPDATE_ASTTC_UDF01_ACTI10()
         {
@@ -14733,7 +12104,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCH_ASTTC_ACTI10(string TC001, string TC002)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -14885,7 +12255,6 @@ namespace TKSCHEDULEUOF
             // 更新 UDF01 狀態
             UPDATE_ASTTC_UDF01_ACTI11();
         }
-
 
         public void UPDATE_ASTTC_UDF01_ACTI11()
         {
@@ -15051,8 +12420,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-
         public DataTable SEARCH_ASTTC_ACTI11(string TC001, string TC002)
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -15201,7 +12568,6 @@ namespace TKSCHEDULEUOF
             UPDATE_ASTTC_UDF01_ASTTE();
         }
 
-
         public void UPDATE_ASTTC_UDF01_ASTTE()
         {
             // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
@@ -15324,12 +12690,9 @@ namespace TKSCHEDULEUOF
                 AppendCellToRow(xmlDoc, Row, od, "TF105");
                 AppendCellToRow(xmlDoc, Row, od, "TF107");
 
-
                 rowscounts++;
                 DataGrid.AppendChild(Row);
             }
-
-
 
             // 寫入資料庫
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
@@ -15360,8 +12723,6 @@ namespace TKSCHEDULEUOF
                 Console.WriteLine("上傳流程異常：" + ex.Message);
             }
         }
-
-
 
         public DataTable SEARCH_ASTTE_ASTTF(string TE001, string TE002)
         {
@@ -15457,65 +12818,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-        public DataTable FIND_Z_UOF_SET_FORM_USERS(string FORM_NAME)
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                sbSql.AppendFormat(@"  
-                                    SELECT TOP 1 [USER_GUID] ,[NAMES] ,[FORM_NAME] 
-                                    FROM [UOF].[dbo].[Z_UOF_SET_FORM_USERS]
-                                    WHERE [FORM_NAME] ='{0}'
-                              
-                                    ", FORM_NAME);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
         //ERP PUR70.退貨單>轉入UOF簽核
         public void NEW_PURTGPURIJ()
         {
@@ -15670,8 +12972,6 @@ namespace TKSCHEDULEUOF
                 command.ExecuteNonQuery();
             }
         }
-
-
 
         public DataTable SEARCH_PURTI_PURTJ(string TI001, string TI002)
         {
@@ -15915,7 +13215,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_PURTI_UDF01()
         {
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
@@ -15955,7 +13254,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         //ERP COP30.銷貨單 > 轉入UOF簽核
         public void NEW_COPTGCOPTH()
         {
@@ -15963,10 +13261,7 @@ namespace TKSCHEDULEUOF
             SqlConnection sqlConn = new SqlConnection();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -15979,7 +13274,6 @@ namespace TKSCHEDULEUOF
                 sbSql.Clear();
                 sbSqlQuery.Clear();
 
-                //TL006='N' AND (UDF01 IN ('Y','y') ) 
                 sbSql.AppendFormat(@" 
                                     SELECT TG001,TG002,UDF01
                                     FROM [TK].dbo.COPTG
@@ -15995,7 +13289,6 @@ namespace TKSCHEDULEUOF
                 sqlConn.Open();
                 ds1.Clear();
                 adapter1.Fill(ds1, "ds1");
-
 
                 if (ds1.Tables["ds1"].Rows.Count >= 1)
                 {
@@ -16518,7 +13811,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-       
         public void UPDATE_COPTG_UDF01()
         {
             try
@@ -16570,7 +13862,6 @@ namespace TKSCHEDULEUOF
             SqlConnection sqlConn = new SqlConnection();
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -16756,7 +14047,6 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -17069,7 +14359,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_COPTI_UDF01()
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -17120,7 +14409,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -17162,7 +14450,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 這裡你可以加 log，方便除錯
-                // e.g. Console.WriteLine(ex.Message);
             }
             finally
             {
@@ -17282,7 +14569,6 @@ namespace TKSCHEDULEUOF
                 Console.WriteLine("錯誤：" + ex.Message);
             }
         }
-
 
         public DataTable SEARCH_INVTA_INVTB(string TA001, string TA002)
         {
@@ -17512,7 +14798,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議加 log
-                // Console.WriteLine(ex.ToString());
                 return null;
             }
         }
@@ -17521,7 +14806,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -17558,7 +14842,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議加 log，方便日後除錯
-                // e.g. Console.WriteLine(ex.ToString());
             }
         }
 
@@ -17727,7 +15010,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCH_INVTA_INVTB_TRANS(string TA001, string TA002)
         {
             try
@@ -17826,7 +15108,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_INVTA_UDF01_TRANS()
         {
             try
@@ -17871,7 +15152,6 @@ namespace TKSCHEDULEUOF
                 Console.WriteLine($"UPDATE_INVTA_UDF01_TRANS 發生錯誤: {ex.Message}");
             }
         }
-
 
         public void NEWTBUOFQC1001()
         {
@@ -17928,7 +15208,6 @@ namespace TKSCHEDULEUOF
                 Console.WriteLine("NEWTBUOFQC1001 Error: " + ex.Message);
             }
         }
-
 
         //找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
         //從xmlDoc找出各節點的Attributes
@@ -18045,7 +15324,6 @@ namespace TKSCHEDULEUOF
             }
             catch { return ""; }
         }
-
 
         public void ADDTOTKQCTBUOFQC1001(
                     string QCFrm001SN,
@@ -18338,7 +15616,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable SEARCH_INVTJ_INVTK(string TJ001, string TJ002)
         {
             try
@@ -18440,7 +15717,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_INVTJ_UDF01()
         {
             // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
@@ -18449,10 +15725,7 @@ namespace TKSCHEDULEUOF
             SqlCommand cmd = new SqlCommand();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -18536,7 +15809,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議你加個 log 記錄錯誤
-                // Log.Error("NEW_MOCTH_MOCTI 錯誤", ex);
             }
             finally
             {
@@ -18654,7 +15926,6 @@ namespace TKSCHEDULEUOF
                 Console.WriteLine("Error: " + ex.Message);
             }
         }
-
 
         public DataTable SEARCH_MOCTH_MOCTI(string TH001, string TH002)
         {
@@ -18781,7 +16052,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_MOCTH_UDF01()
         {
             try
@@ -18819,7 +16089,6 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議加日誌紀錄，方便追蹤
-                // Log.Error("UPDATE_MOCTH_UDF01 發生錯誤", ex);
             }
         }
 
@@ -19184,12 +16453,10 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議加 log 紀錄錯誤
-                // Log.Error("SEARCH_MOCTK_MOCTL 錯誤", ex);
                 return null;
             }
         }
 
-      
         public void UPDATE_MOCTK_UDF01()
         {
             try
@@ -19227,10 +16494,8 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議補上 log 紀錄錯誤
-                // Log.Error("UPDATE_MOCTK_UDF01 發生錯誤", ex);
             }
         }
-
 
         public void NEW_MOCTF_MOCTG()
         {
@@ -19239,10 +16504,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -19255,7 +16517,6 @@ namespace TKSCHEDULEUOF
                 sbSql.Clear();
                 sbSqlQuery.Clear();
 
-                //TL006='N' AND (UDF01 IN ('Y','y') ) 
                 sbSql.AppendFormat(@" 
                                     SELECT TF001,TF002,UDF01
                                     FROM [TK].dbo.MOCTF
@@ -19272,7 +16533,6 @@ namespace TKSCHEDULEUOF
                 sqlConn.Open();
                 ds1.Clear();
                 adapter1.Fill(ds1, "ds1");
-
 
                 if (ds1.Tables["ds1"].Rows.Count >= 1)
                 {
@@ -19332,7 +16592,6 @@ namespace TKSCHEDULEUOF
                 Form.SetAttribute("formVersionId", FORM_ID);
             }
 
-
             Form.SetAttribute("urgentLevel", "2");
             //加入節點底下
             xmlDoc.AppendChild(Form);
@@ -19369,7 +16628,6 @@ namespace TKSCHEDULEUOF
             FieldItem.SetAttribute("fillSiteId", "");
             //加入至members節點底下
             FormFieldValue.AppendChild(FieldItem);
-
 
             //建立節點FieldItem
             //TF001	
@@ -19427,8 +16685,6 @@ namespace TKSCHEDULEUOF
             FormFieldValue.AppendChild(FieldItem);
             //加入至members節點底下
 
-
-
             //DataGrid
             //建立節點FieldItem
             //MOCTG
@@ -19449,7 +16705,6 @@ namespace TKSCHEDULEUOF
             //DataGrid 加入至 TB 節點底下
             XmlNode PURTD = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='MOCTG']");
             PURTD.AppendChild(DataGrid);
-
 
             foreach (DataRow od in DT.Rows)
             {
@@ -19595,17 +16850,10 @@ namespace TKSCHEDULEUOF
 
             }
 
-
             ////用ADDTACK，直接啟動起單
-            //ADDTACK(Form);
 
-            //ADD TO DB
             ////string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
 
-            //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-            //sqlConn = new SqlConnection(connectionString);
-
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
@@ -19613,9 +16861,6 @@ namespace TKSCHEDULEUOF
             connectionString = sqlConn.ConnectionString.ToString();
 
             StringBuilder queryString = new StringBuilder();
-
-
-
 
             queryString.AppendFormat(@" INSERT INTO [{0}].dbo.TB_WKF_EXTERNAL_TASK
                                          (EXTERNAL_TASK_ID,FORM_INFO,STATUS,EXTERNAL_FORM_NBR)
@@ -19659,15 +16904,11 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -19833,7 +17074,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", TK001, TK002);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -19871,10 +17111,7 @@ namespace TKSCHEDULEUOF
             SqlCommand cmd = new SqlCommand();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -19967,11 +17204,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEW_TKRESEARCH_TK_UOF_RESEARCH_1002", ex);
                 // 建議加上 Log 紀錄錯誤
                 Console.WriteLine("Error in NEW_TKRESEARCH_TK_UOF_RESEARCH_1002: " + ex.Message);
             }
         }
-
 
         //找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
         //從xmlDoc找出各節點的Attributes
@@ -19985,7 +17223,6 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -19994,7 +17231,6 @@ namespace TKSCHEDULEUOF
                 sbSql.Clear();
                 sbSqlQuery.Clear();
 
-                // 由 SQL 直接從 CURRENT_DOC 的 XML 抽出欄位值，並在 SQL 用 REPLACE 去掉 &#xD; 與 &#xA;
                 sbSql.AppendFormat(@"
                                 SELECT
                                     T.DOC_NBR,
@@ -20079,6 +17315,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFTB_WKF_TASK_RD1002", EX);
                 // 例外處理（沿用您原本空的 catch）
             }
             finally
@@ -20086,8 +17324,6 @@ namespace TKSCHEDULEUOF
                 sqlConn.Close();
             }
         }
-
-
 
         public void ADD_TK_UOF_RESEARCH_1002(
                  string RDF1002SN,
@@ -20184,6 +17420,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TK_UOF_RESEARCH_1002", ex);
                 // 建議記錄 Log，方便追蹤
                 Console.WriteLine("ADD_TK_UOF_RESEARCH_1002 發生錯誤：" + ex.Message);
             }
@@ -20233,11 +17471,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEW_TKRESEARCH_TK_UOF_DESIGN_1002", ex);
                 // 建議記錄 Log 方便追蹤
                 Console.WriteLine("NEW_TKRESEARCH_TK_UOF_DESIGN_1002 發生錯誤：" + ex.Message);
             }
         }
-
 
         //找出UOF表單的資料，將CURRENT_DOC的內容，轉成xmlDoc
         //從xmlDoc找出各節點的Attributes
@@ -20322,15 +17561,16 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_UOF_TK_UOF_DESIGN_1002", exLog);
             }
             finally
             {
                 sqlConn.Close();
             }
         }
-
 
         public void ADD_TK_UOF_DESIGN_1002(
              string FIELDS1, string FIELDS2, string FIELDS3, string FIELDS4,
@@ -20391,7 +17631,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                // 可選：加日誌或 throw ex;
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TK_UOF_DESIGN_1002", ex);
                 Console.WriteLine(ex.Message);
             }
         }
@@ -20437,7 +17678,6 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                // 可選：記錄或 Console.WriteLine(ex.Message);
                 Console.WriteLine("NEW_MOCTC_MOCTE Error: " + ex.Message);
             }
 
@@ -20551,7 +17791,6 @@ namespace TKSCHEDULEUOF
                 // 可加 Log
             }
         }
-
 
         public DataTable SEARCH_MOCTC_MOCTE(string TC001, string TC002)
         {
@@ -20735,7 +17974,6 @@ namespace TKSCHEDULEUOF
             return dtResult;
         }
 
-
         public void UPDATE_MOCTC_UDF01()
         {
             try
@@ -20830,6 +18068,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEW_BOMMC_BOMMD", ex);
                 Console.WriteLine("NEW_BOMMC_BOMMD Error: " + ex.Message);
             }
             finally
@@ -20945,12 +18185,13 @@ namespace TKSCHEDULEUOF
                     command.ExecuteNonQuery();
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_BOMMC_BOMMD_TB_WKF_EXTERNAL_TASK", exLog);
                 // 可以加 Log
             }
         }
-
 
         public DataTable SEARCH_BOMMC_BOMMD(string MC001)
         {
@@ -21115,11 +18356,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_BOMMC_BOMMD", ex);
                 Console.WriteLine("SEARCH_BOMMC_BOMMD Error: " + ex.Message);
                 return null;
             }
         }
-
 
         public void UPDATE_BOMMC_UDF01()
         {
@@ -21196,6 +18438,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_BOMMC_UDF01", ex);
                 Console.WriteLine("UPDATE_BOMMC_UDF01 Error: " + ex.Message);
             }
         }
@@ -21240,6 +18484,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEW_BOMMJ_BOMMK", ex);
                 Console.WriteLine("NEW_BOMMJ_BOMMK Error: " + ex.Message);
             }
 
@@ -21360,8 +18606,10 @@ namespace TKSCHEDULEUOF
                     connection.Dispose();
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_BOMMJ_BOMMK_TB_WKF_EXTERNAL_TASK", exLog);
             }
             finally
             {
@@ -21520,11 +18768,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_BOMMJ_BOMMK", ex);
                 Console.WriteLine("SEARCH_BOMMJ_BOMMK Error: " + ex.Message);
                 return null;
             }
         }
-
 
         public void UPDATE_BOMMJ_UDF01()
         {
@@ -21565,6 +18814,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_BOMMJ_UDF01", ex);
                 Console.WriteLine("UPDATE_BOMMJ_UDF01 Error: " + ex.Message);
             }
         }
@@ -21626,6 +18877,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEW_BOMMI", ex);
                 Console.WriteLine("NEW_BOMMI Error: " + ex.Message);
                 // 這裡可加上 Log 寫入檔案或資料庫
             }
@@ -21796,7 +19049,6 @@ namespace TKSCHEDULEUOF
                 // 可加 log ex.Message
             }
         }
-
 
         public DataTable SEARCH_MOCTC_MOCTE_B(string TC001, string TC002)
         {
@@ -21975,7 +19227,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void UPDATE_MOCTC_UDF01_B()
         {
             try
@@ -22088,7 +19339,6 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
@@ -22134,14 +19384,15 @@ namespace TKSCHEDULEUOF
                     adapter.Fill(result);
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_PROMOT", exLog);
                 // log 可加上例外紀錄
             }
 
             return result;
         }
-
 
         public void ADD_TO_TKBUSINESS_TBPROMOTIONNFEE(
               string DOC_NBR,
@@ -22155,7 +19406,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
@@ -22212,80 +19462,15 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TO_TKBUSINESS_TBPROMOTIONNFEE", exLog);
                 // 建議補上 Log
             }
         }
 
-
-        public string FIND_TKGAFFAIRS_TBASSINGS(string ASSINGS)
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            DataTable DT = new DataTable();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                //庫存數量看LA009 IN ('20004','20006','20008','20019','20020'
-
-                sbSql.AppendFormat(@"  
-                                    SELECT TOP 1
-                                    [ID]
-                                    ,[ASSINGS]
-                                    ,[TOS]
-                                    FROM [TKGAFFAIRS].[dbo].[TBASSINGS]
-                                    WHERE [ASSINGS]='{0}'
-                                    ", ASSINGS);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"].Rows[0]["TOS"].ToString();
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-
-
-            return null;
-        }
-
-        /// <summary>
+/// <summary>
         /// 更新官網訂單宅配
         /// 利用COPMA的MA0012來比對訂單、銷貨單的收貨部門，如果是SevenEleven、 Family、 HiLife 改成地址
         /// </summary>
@@ -22297,10 +19482,7 @@ namespace TKSCHEDULEUOF
             SqlCommand cmd = new SqlCommand();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -22361,9 +19543,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("COPTC_TC010_TC011_UPDATE", exLog);
             }
 
             finally
@@ -22377,7 +19560,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
@@ -22419,8 +19601,10 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_TK_BOMMI", exLog);
                 // TODO: 可以加上 log 紀錄錯誤
             }
         }
@@ -22430,7 +19614,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
@@ -22478,8 +19661,10 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_TK_COPTGTG113", exLog);
                 // TODO: 可加上 Log 紀錄錯誤
             }
         }
@@ -22530,7 +19715,6 @@ namespace TKSCHEDULEUOF
                 
             }
 
-             //MessageBox.Show("完成");
         }
         public DataTable FIND_UOF_QC1006()
         {
@@ -22538,7 +19722,6 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string sql = @"
@@ -22603,14 +19786,14 @@ namespace TKSCHEDULEUOF
 
                 return dt.Rows.Count > 0 ? dt : null;
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_QC1006", exLog);
                 // TODO: 可以加上 log
                 return null;
             }
         }
-
-       
 
         public string FIND_UOF_QC1006(string DOC_NBR)
         {
@@ -22623,10 +19806,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -22643,7 +19823,6 @@ namespace TKSCHEDULEUOF
                                     FROM [UOF].[dbo].[TB_WKF_TASK]
                                     WHERE DOC_NBR='{0}'
                                     ", DOC_NBR);
-
 
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
@@ -22663,15 +19842,15 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_QC1006", exLog);
             }
             finally
             {
                 sqlConn.Close();
             }
-
 
             return null;
         }
@@ -22695,7 +19874,6 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                // 20210902 密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -22781,7 +19959,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public void ADD_UOF_COPMA_100A(string MA001)
         {
             //新增客戶資料
@@ -22793,7 +19970,6 @@ namespace TKSCHEDULEUOF
                 ADD_TB_WKF_EXTERNAL_TASK_UOF_COPMA_100A(dt);
             }
 
-            //MessageBox.Show("完成,到UOF 的拋轉暫時表、正式表單查看");
         }
 
         public void ADD_TB_UOF_COPMA_100A(string MA001)
@@ -23030,10 +20206,8 @@ namespace TKSCHEDULEUOF
                     sqlConn.Close();
                     sqlConn.Dispose();
                 }
-                // tran 已經在 catch 或 finally 區塊外部通過 Dispose 釋放，此處僅處理 sqlConn。
             }
         }
-
 
         public DataTable FIND_TB_UOF_COPMA_100A()
         {
@@ -23095,7 +20269,6 @@ namespace TKSCHEDULEUOF
         {
             DataTable DTUPFDEP = SEARCHUOFDEP("140078");
           
-
             string VERSION_ID = SEARCHFORM_UOF_VERSION_ID("100A.客戶基本資料表");
 
             foreach (DataRow DR in dt.Rows)
@@ -23242,7 +20415,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-       
         //ERP客戶轉-1001客戶基本資料表
         public void ADD_UOF_COPMA_1001()
         {
@@ -23629,7 +20801,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable FIND_TB_UOF_COPMA_1001()
         {
             DateTime SDAY = DateTime.Now.AddMonths(-2);
@@ -23679,8 +20850,10 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_TB_UOF_COPMA_1001", exLog);
                 // 可以加 logging 或拋出例外以便除錯
                 return null;
             }
@@ -23699,7 +20872,6 @@ namespace TKSCHEDULEUOF
             string EXTERNAL_FORM_NBR = "";
             string VERSION_ID = SEARCHFORM_UOF_VERSION_ID("1001.客戶基本資料表");
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
@@ -23812,7 +20984,6 @@ namespace TKSCHEDULEUOF
                 AddFieldItem(xmlDoc, FormFieldValue, "sd082", DR["sd082"].ToString(), fillerName, fillerUserGuid, account);
                 AddFieldItem(xmlDoc, FormFieldValue, "sd083", DR["sd083"].ToString(), fillerName, fillerUserGuid, account);
 
-
                 StringBuilder queryString = new StringBuilder();
                 queryString.AppendFormat(@"
                                         INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
@@ -23832,11 +21003,12 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception EX)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("ADD_TB_WKF_EXTERNAL_TASK_UOF_COPMA_1001", EX);
                     //可以加 logging
                 }
             }
         }
-
 
         public void NEWPURTEPURTF_ERP()
         {
@@ -23889,7 +21061,6 @@ namespace TKSCHEDULEUOF
                             }
 
                             // 依需求決定是否彈窗或寫 Log
-                            // MessageBox.Show(msg.ToString());
                         }
                     }
                 }
@@ -23897,10 +21068,8 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 建議補上 Log
-                // MessageBox.Show("處理 NEWPURTEPURTF_ERP 發生錯誤：" + ex.Message);
             }
         }
-
 
         public DataTable FIND_View_TB_WKF_TASK_PURTACHANGE()
         {
@@ -23961,7 +21130,6 @@ namespace TKSCHEDULEUOF
                 return null;
             }
         }
-
 
         /// <summary>
         /// 檢查是否有針對特定請購變更單 (TA001, TA002, VERSIONS) 所產生的採購變更單 (PURTE) 尚未核准。
@@ -24035,6 +21203,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("CHECKPURTEPURTF", ex);
                 // 建議在此處記錄錯誤日誌 (ex.Message)
                 resultTable = null;
             }
@@ -24110,6 +21280,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTCPURTD", ex);
                 // 建議在此處記錄錯誤日誌 (ex.Message)
                 resultTable = null;
             }
@@ -24202,13 +21374,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FINDPURTE", ex);
                 // ** 警告：不建議使用裸 catch，應記錄或處理 Exception ex **
-                // 例如：Console.WriteLine(ex.Message); 
                 return null;
             }
         }
-
-
 
         /// <summary>
         /// 根據 DataTable 中的資料，從採購單 (PURTC/PURTD) 和請購變更 (PURTATBCHAGE) 複製資料，
@@ -24296,7 +21467,6 @@ namespace TKSCHEDULEUOF
                                                 ";
                                                         finalSql.AppendLine(tfInsertSql);
 
-
                                                         // --- 插入 PURTE (採購變更單頭) ---
                                                         // 由於 TE 表通常是單頭，我們只在迴圈的第一次為每個唯一的 TE001/TE002 組合插入一次
                                                         // 為了簡化重構，假設 NEWPURTEPURTF 已經為每個唯一的採購單頭只提供了一行資料。
@@ -24367,7 +21537,6 @@ namespace TKSCHEDULEUOF
                         {
                             tran.Rollback();
                             // 記錄詳細錯誤日誌
-                            // System.Diagnostics.Debug.WriteLine($"Error during transaction: {innerEx.Message}");
                             throw; // 重新拋出異常以供上層處理
                         }
                     } // using tran
@@ -24375,11 +21544,11 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDTOPURTEPURTF", ex);
                 // 建議在此處記錄連接或外部錯誤日誌
-                // System.Diagnostics.Debug.WriteLine($"External Error: {ex.Message}");
             }
         }
-
 
         public void NEW_POSET()
         {
@@ -24410,7 +21579,6 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable FIND_POSETS()
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
@@ -24422,7 +21590,6 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -24469,8 +21636,10 @@ namespace TKSCHEDULEUOF
                 ds1.Clear();
                 adapter1.Fill(ds1, "ds1");
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_POSETS", exLog);
                 return null;
             }
             finally
@@ -24490,7 +21659,6 @@ namespace TKSCHEDULEUOF
                 return null;
             }
         }
-
 
         public void ADD_TK_Z_POSSET(DataTable dt)
         {
@@ -25222,7 +22390,6 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -25248,15 +22415,12 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-
         public DataTable FIND_TK_Z_POSSET()
         {
             DataTable dt = new DataTable();
 
             try
             {
-                // 20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -25292,7 +22456,6 @@ namespace TKSCHEDULEUOF
                 throw new ApplicationException("FIND_TK_Z_POSSET 失敗", ex);
             }
         }
-
 
         public void UPDATE_Z_POSSET()
         {
@@ -25462,50 +22625,7 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
-       
-        public string FIND_UOF_CURRENT_DOC(string DOC_NBR)
-        {
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-                {
-                    string sql = @"
-                            SELECT DOC_NBR, CONVERT(nvarchar(MAX), CURRENT_DOC) AS CURRENT_DOC
-                            FROM [UOF].[dbo].[TB_WKF_TASK]
-                            WHERE DOC_NBR = @DocNbr";
-
-                    using (SqlDataAdapter adapter1 = new SqlDataAdapter(sql, sqlConn))
-                    {
-                        adapter1.SelectCommand.Parameters.AddWithValue("@DocNbr", DOC_NBR);
-
-                        DataSet ds1 = new DataSet();
-                        sqlConn.Open();
-                        adapter1.Fill(ds1, "ds1");
-                        sqlConn.Close();
-
-                        if (ds1.Tables["ds1"].Rows.Count > 0)
-                        {
-                            return ds1.Tables["ds1"].Rows[0]["CURRENT_DOC"].ToString();
-                        }
-                        else
-                        {
-                            return null;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                // 建議捕捉例外時可以記錄 ex.Message 或拋出，方便偵錯
-                return null;
-            }
-        }
-
-
-        public void ADD_NEW_TO_TKMK_TBSTOREDAILY_MORNING(
+public void ADD_NEW_TO_TKMK_TBSTOREDAILY_MORNING(
           string DOC_NBR,
           string FIELD1,
           string FIELD2,
@@ -25680,11 +22800,12 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TKPUR_PURVERSIONSNUMS", ex);
                 // 可以在這裡寫 log
                 Console.WriteLine("ADD_TKPUR_PURVERSIONSNUMS 發生錯誤：" + ex.Message);
             }
         }
-
 
         public void ADD_TKPUR_PURMODELSNUMS()
         {
@@ -25756,6 +22877,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TKPUR_PURMODELSNUMS", ex);
                 // 可記錄 log
                 Console.WriteLine("ADD_TKPUR_PURMODELSNUMS 發生錯誤：" + ex.Message);
             }
@@ -25805,6 +22928,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TK_ZINVMBBAKING", ex);
                 // 建議記錄 log 方便除錯
                 Console.WriteLine("ADD_TK_ZINVMBBAKING 發生錯誤：" + ex.Message);
             }
@@ -25865,6 +22990,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS", ex);
                 Console.WriteLine("ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS 錯誤：" + ex.Message);
             }
         }
@@ -25977,6 +23104,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_UOF_GRAFFIRS_1003_GG004_ALL", ex);
                 Console.WriteLine("SEARCH_UOF_GRAFFIRS_1003_GG004_NULL 發生錯誤: " + ex.Message);
                 return null;
             }
@@ -26082,7 +23211,6 @@ namespace TKSCHEDULEUOF
                         string GA019 = row["GG010"].ToString();
                         string GA098 = "";
                         string GA099 = row["GA009"].ToString();
-                        //string GA999 = row["GA010"].ToString().Trim();
                         string GA999 = "";
                         string input = row["GA010"].ToString().Trim();
                         // 找到第一個左括號 '(' 的索引位置
@@ -26132,294 +23260,13 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                Console.WriteLine("SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_NULL 發生錯誤: " + ex.Message);
-            }
-        }
-        //GG004_NULL
-        public void ADD_UOF_FORM_GRAFFIRS_1005_GG004_NULL(string DEFAUL_NAME)
-        {
-            DataTable DT1003 = SEARCH_UOF_GRAFFIRS_1003_GG004_NULL();
-
-            if (DT1003 != null && DT1003.Rows.Count >= 1)
-            {
-                foreach (DataRow dr in DT1003.Rows)
-                {
-                    string DOC_NBR = dr["DOC_NBR"].ToString();
-                    string GG004 = dr["GG004"].ToString();
-                    string GG002 = dr["GG002"].ToString();
-                    string GG005 = dr["GG005"].ToString();
-                    string GG010 = dr["GG010"].ToString();
-            
-                    SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_NULL(DOC_NBR, GG004, GG002, GG005, GG010, DEFAUL_NAME);
-                }
-            }
-        }
-
-
-        public DataTable SEARCH_UOF_GRAFFIRS_1003_GG004_NULL()
-        {
-            DataSet ds1 = new DataSet();
-            SqlDataAdapter adapter1;
-            SqlCommandBuilder sqlCmdBuilder1;
-
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-                {
-                    StringBuilder sbSql = new StringBuilder();
-
-                    sbSql.Append(@"
-                                ;WITH GGData AS
-                                (
-                                    SELECT
-                                        T.DOC_NBR,
-                                        RowNode.value('(Cell[@fieldId=""GG002""]/@fieldValue)[1]', 'nvarchar(200)') AS GG002,
-                                        RowNode.value('(Cell[@fieldId=""GG010""]/@fieldValue)[1]', 'nvarchar(200)') AS GG010,
-                                        RowNode.value('(Cell[@fieldId=""GG003""]/@fieldValue)[1]', 'nvarchar(200)') AS GG003,
-                                        RowNode.value('(Cell[@fieldId=""GG004""]/@fieldValue)[1]', 'nvarchar(200)') AS GG004,
-                                        RowNode.value('(Cell[@fieldId=""GG005""]/@fieldValue)[1]', 'nvarchar(200)') AS GG005,
-                                        RowNode.value('(Cell[@fieldId=""GG009""]/@fieldValue)[1]', 'nvarchar(200)') AS GG009,
-                                        RowNode.value('(Cell[@fieldId=""GG006""]/@fieldValue)[1]', 'nvarchar(200)') AS GG006,
-                                        RowNode.value('(Cell[@fieldId=""GG007""]/@fieldValue)[1]', 'nvarchar(200)') AS GG007,
-                                        RowNode.value('(Cell[@fieldId=""GG008""]/@fieldValue)[1]', 'nvarchar(200)') AS GG008
-                                    FROM [UOF].dbo.TB_WKF_TASK T
-                                    CROSS APPLY T.CURRENT_DOC.nodes('/Form/FormFieldValue/FieldItem[@fieldId=""GA008""]/DataGrid/Row') AS R(RowNode)
-                                ),
-                                GAData AS
-                                (
-                                    SELECT
-                                        T.DOC_NBR,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA001""]/@fieldValue)[1]', 'nvarchar(200)') AS GA001,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA002""]/@fieldValue)[1]', 'nvarchar(200)') AS GA002,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA003""]/@fieldValue)[1]', 'nvarchar(200)') AS GA003,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA004""]/@fieldValue)[1]', 'nvarchar(200)') AS GA004,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA005""]/@fieldValue)[1]', 'nvarchar(200)') AS GA005,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA006""]/@fieldValue)[1]', 'nvarchar(200)') AS GA006,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA007""]/@fieldValue)[1]', 'nvarchar(200)') AS GA007,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA008""]/@fieldValue)[1]', 'nvarchar(200)') AS GA008,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA009""]/@fieldValue)[1]', 'nvarchar(200)') AS GA009,
-                                        T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA010""]/@fieldValue)[1]', 'nvarchar(200)') AS GA010
-                                    FROM [UOF].dbo.TB_WKF_TASK T
-                                )
-
-                                SELECT 
-                                    T.DOC_NBR, T.CURRENT_DOC,
-                                    GA.GA001, GA.GA002, GA.GA003, GA.GA004, GA.GA005,
-                                    GA.GA006, GA.GA007, GA.GA008, GA.GA009, GA.GA010,
-                                    GG.GG002, GG.GG010, GG.GG003, GG.GG004, GG.GG005,
-                                    GG.GG009, GG.GG006, GG.GG007, GG.GG008,
-                                    T.TASK_RESULT, F.FORM_NAME, U.NAME, U.ACCOUNT, U.USER_GUID,
-                                    DEP.GROUP_ID, DEP.TITLE_ID
-                                FROM [UOF].dbo.TB_WKF_TASK T
-                                INNER JOIN [UOF].dbo.TB_WKF_FORM_VERSION FV ON T.FORM_VERSION_ID = FV.FORM_VERSION_ID
-                                INNER JOIN [UOF].dbo.TB_WKF_FORM F ON F.FORM_ID = FV.FORM_ID
-                                LEFT JOIN [UOF].dbo.TB_EB_USER U ON U.USER_GUID = T.USER_GUID
-                                LEFT JOIN [UOF].dbo.TB_EB_EMPL_DEP DEP ON DEP.USER_GUID = U.USER_GUID AND DEP.ORDERS = '0'
-                                LEFT JOIN GGData GG ON GG.DOC_NBR = T.DOC_NBR
-                                LEFT JOIN GAData GA ON GA.DOC_NBR = T.DOC_NBR
-                                WHERE 
-                                    T.DOC_NBR >= 'GA1003250600001'
-                                    AND F.FORM_NAME = '1003.雜項請購單'
-                                    AND T.TASK_RESULT = '0'
-                                    AND ISNULL(GG.GG004, '') = ''
-                                    AND NOT EXISTS (
-                                        SELECT 1
-                                        FROM [UOF].dbo.TB_WKF_EXTERNAL_TASK EXT
-                                        WHERE EXT.EXTERNAL_FORM_NBR = T.DOC_NBR
-                                        AND STATUS IN ('1', '2')
-                                        AND ISNULL(EXTERNAL_FORM_NBR, '') <> ''
-                                    )
-                                ORDER BY T.DOC_NBR
-                            ");
-
-                    adapter1 = new SqlDataAdapter(sbSql.ToString(), sqlConn);
-                    sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-
-                    sqlConn.Open();
-                    ds1.Clear();
-                    adapter1.Fill(ds1, "ds1");
-                    sqlConn.Close();
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("SEARCH_UOF_GRAFFIRS_1003_GG004_NULL 發生錯誤: " + ex.Message);
-                return null;
-            }
-
-            return ds1.Tables["ds1"].Rows.Count > 0 ? ds1.Tables["ds1"] : null;
-        }
-
-        public void SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_NULL(
-             string DOC_NBR,
-             string GG004,
-             string GG002,
-             string GG005,
-             string GG010,
-             string DEFAUL_NAME
-            )
-        {
-            int ROWS = 0;
-
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-                using (SqlDataAdapter adapter = new SqlDataAdapter())
-                {
-                    StringBuilder sbSql = new StringBuilder();
-
-                    sbSql.AppendFormat(@"
-                                        SELECT 
-                                            T.DOC_NBR,
-                                            T.CURRENT_DOC,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA001""]/@fieldValue)[1]', 'nvarchar(200)') AS GA001,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA002""]/@fieldValue)[1]', 'nvarchar(200)') AS GA002,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA003""]/@fieldValue)[1]', 'nvarchar(200)') AS GA003,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA004""]/@fieldValue)[1]', 'nvarchar(200)') AS GA004,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA005""]/@fieldValue)[1]', 'nvarchar(200)') AS GA005,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA006""]/@fieldValue)[1]', 'nvarchar(200)') AS GA006,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA007""]/@fieldValue)[1]', 'nvarchar(200)') AS GA007,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA008""]/@fieldValue)[1]', 'nvarchar(200)') AS GA008,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA009""]/@fieldValue)[1]', 'nvarchar(200)') AS GA009,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA010""]/@fieldValue)[1]', 'nvarchar(200)') AS GA010,
-
-                                            Cell.value('(Cell[@fieldId=""GG002""]/@fieldValue)[1]', 'nvarchar(100)') AS GG002,
-                                            Cell.value('(Cell[@fieldId=""GG010""]/@fieldValue)[1]', 'nvarchar(200)') AS GG010,
-                                            Cell.value('(Cell[@fieldId=""GG003""]/@fieldValue)[1]', 'nvarchar(200)') AS GG003,
-                                            Cell.value('(Cell[@fieldId=""GG004""]/@fieldValue)[1]', 'nvarchar(200)') AS GG004,
-                                            Cell.value('(Cell[@fieldId=""GG005""]/@fieldValue)[1]', 'nvarchar(200)') AS GG005,
-                                            Cell.value('(Cell[@fieldId=""GG009""]/@fieldValue)[1]', 'nvarchar(200)') AS GG009,
-                                            Cell.value('(Cell[@fieldId=""GG006""]/@fieldValue)[1]', 'nvarchar(200)') AS GG006,
-                                            Cell.value('(Cell[@fieldId=""GG007""]/@fieldValue)[1]', 'nvarchar(200)') AS GG007,
-                                            Cell.value('(Cell[@fieldId=""GG008""]/@fieldValue)[1]', 'nvarchar(200)') AS GG008,
-
-                                            T.TASK_RESULT,
-                                            F.FORM_NAME,
-                                            U.NAME,
-                                            U.ACCOUNT,
-                                            U.USER_GUID,
-                                            D.GROUP_ID,
-                                            D.TITLE_ID
-                                        FROM [UOF].[dbo].[TB_WKF_TASK] T
-                                        INNER JOIN [UOF].[dbo].[TB_WKF_FORM_VERSION] FV ON T.FORM_VERSION_ID = FV.FORM_VERSION_ID
-                                        INNER JOIN [UOF].[dbo].[TB_WKF_FORM] F ON FV.FORM_ID = F.FORM_ID
-                                        LEFT JOIN [UOF].[dbo].[TB_EB_USER] U ON T.USER_GUID = U.USER_GUID
-                                        LEFT JOIN [UOF].[dbo].[TB_EB_EMPL_DEP] D ON U.USER_GUID = D.USER_GUID AND D.ORDERS = '0'
-                                        CROSS APPLY T.CURRENT_DOC.nodes('/Form/FormFieldValue/FieldItem[@fieldId=""GA008""]/DataGrid/Row') AS R(Cell)
-                                        WHERE 
-                                            T.DOC_NBR = '{0}'
-                                            AND R.Cell.value('(Cell[@fieldId=""GG004""]/@fieldValue)[1]', 'nvarchar(200)') = '{1}'
-                                            AND R.Cell.value('(Cell[@fieldId=""GG002""]/@fieldValue)[1]', 'nvarchar(100)') = '{2}'
-                                            AND R.Cell.value('(Cell[@fieldId=""GG005""]/@fieldValue)[1]', 'nvarchar(200)') = '{3}'
-                                            AND R.Cell.value('(Cell[@fieldId=""GG010""]/@fieldValue)[1]', 'nvarchar(200)') = '{4}'",
-                        DOC_NBR, GG004, GG002, GG005, GG010);
-
-                    adapter.SelectCommand = new SqlCommand(sbSql.ToString(), sqlConn);
-
-                    DataSet ds = new DataSet();
-                    adapter.Fill(ds, "ds1");
-
-                    if (ds.Tables["ds1"].Rows.Count > 0)
-                    {
-                        DataRow row = ds.Tables["ds1"].Rows[0];
-
-                        string NAME = row["NAME"].ToString();
-                        string USER_GUID = row["USER_GUID"].ToString();
-
-                        string GA001 = row["GA005"].ToString();
-                        string GA002 = DOC_NBR;
-                        string GA003 = row["GA006"].ToString();
-                        string GA004 = row["GA007"].ToString();
-                        string GA005 = row["GG002"].ToString();
-                        string GA006 = row["GG003"].ToString();
-                        string GA007 = row["GG009"].ToString();
-                        string GA008 = row["GG005"].ToString();
-                        string GA009 = "";
-                        string GA010 = "";
-                        string GA011 = row["GG004"].ToString();
-                        string GA012 = "";
-                        string GA013 = "";
-                        string GA014 = "";
-                        string GA015 = "";
-                        string GA016 = "";
-                        string GA017 = DOC_NBR + "-" + (++ROWS);
-                        string GA019 = row["GG010"].ToString();
-                        string GA098 = "";
-                        string GA099 = row["GA009"].ToString();
-                        string GA999 = row["GA010"].ToString().Trim();
-
-                        // 採購單負責人為空則預設
-                        if (string.IsNullOrEmpty(GA999))
-                            GA999 = DEFAUL_NAME;
-
-                        // 檢查是否指定採購人員
-                        string TEMP = row["GA010"].ToString();
-                        string selectedName = !string.IsNullOrEmpty(TEMP) ? TEMP.Substring(0, 3) : DEFAUL_NAME;
-
-                        DataTable DT = SEARCH_UOF_TB_EB_USER(selectedName);
-                        if (DT != null && DT.Rows.Count > 0)
-                        {
-                            USER_GUID = DT.Rows[0]["USER_GUID"].ToString();
-                            GA999 = selectedName;
-                        }
-                        else
-                        {
-                            DT = SEARCH_UOF_TB_EB_USER(DEFAUL_NAME);
-                            if (DT != null && DT.Rows.Count > 0)
-                                USER_GUID = DT.Rows[0]["USER_GUID"].ToString();
-                            GA999 = DEFAUL_NAME;
-                        }
-
-                        ADD_GRAFFAIRS_1005_TB_WKF_EXTERNAL_TASK(
-                            USER_GUID, DOC_NBR,
-                            GA001, GA002, GA003, GA004, GA005, GA006, GA007, GA008, GA009, GA010,
-                            GA011, GA012, GA013, GA014, GA015, GA016, GA017,
-                            GA098, GA099, GA999, GA019,
-                            ds.Tables["ds1"], DEFAUL_NAME
-                        );
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_ALL", ex);
                 Console.WriteLine("SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_NULL 發生錯誤: " + ex.Message);
             }
         }
 
-        public void ADD_UOF_FORM_GRAFFIRS_1005_GG004_NOT_NULL(string ACCOUNT,string DEFAUL_NAME)
-        {
-            DataTable DT1003 = SEARCH_UOF_GRAFFIRS_1003_GG004_NOT_NULL();
-
-            if (DT1003 != null && DT1003.Rows.Count >= 1)
-            {
-                foreach (DataRow dr in DT1003.Rows)
-                {
-                    string DOC_NBR = dr["DOC_NBR"].ToString();
-                    string GG004 = dr["GG004"].ToString();
-                    string GG002 = dr["GG002"].ToString();
-                    string GG010 = dr["GG010"].ToString();
-                    string GG005 = dr["GG005"].ToString();
-                    string GG009 = dr["GG009"].ToString();
-                    string GG006 = dr["GG006"].ToString();
-
-                    SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_NOT_NULL(
-                        DOC_NBR
-                        , GG004
-                        , GG002
-                        , GG010
-                        , GG005
-                        , GG009
-                        , GG006
-                        , ACCOUNT
-                        , DEFAUL_NAME);
-                }
-            }
-        }
-        /// <summary>
+/// <summary>
         /// GA1005
         /// 更新附件 ATTACH_ID
         /// </summary>
@@ -26486,533 +23333,13 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_UOF_GA1005_ATTACH_ID", ex);
                 Console.WriteLine("錯誤: " + ex.Message);
             }
         }
-        public DataTable SEARCH_UOF_GRAFFIRS_1003_GG004_NOT_NULL()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
 
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                //只查 現在到上個月，CONVERT(datetime,[GA005_fieldValue])>=DATEADD(MONTH, -1,  GETDATE())
-                //過濾 已成功發出草稿的請購單+品名，[EXTERNAL_FORM_NBR_fieldValue]+[GG002_fieldValue]
-                //View_TB_WKF_TASK_APPLYBUY_MERGE，會記錄  已申請成功+申請中
-                // --AND GG004_fieldValue = '東昇'
-                sbSql.AppendFormat(@" 
-                                    SELECT 
-                                    T.DOC_NBR,
-                                    T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA009""]/@fieldValue)[1]', 'nvarchar(200)'),
-                                    Extracted.GG004Val AS GG004,
-                                    Extracted.GG002Val AS GG002,
-                                    Extracted.GG010Val AS GG010,
-                                    Extracted.GG005Val AS GG005,
-                                    Extracted.GG009Val AS GG009,
-                                    Extracted.GG006Val AS GG006
-                                FROM [UOF].dbo.TB_WKF_TASK T
-                                CROSS APPLY T.CURRENT_DOC.nodes('/Form/FormFieldValue/FieldItem[@fieldId=""GA008""]/DataGrid/Row') AS R(RowNode)
-                                OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG004""]') AS GG004Node(GG004)
-                                OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG002""]') AS GG002Node(GG002)
-                                OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG005""]') AS GG005Node(GG005)
-                                OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG009""]') AS GG009Node(GG009)
-                                OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG010""]') AS GG010Node(GG010)
-                                OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG006""]') AS GG006Node(GG006)
-                                OUTER APPLY (
-                                    SELECT 
-                                        GG004.value('@fieldValue', 'nvarchar(200)') AS GG004Val,
-                                        GG002.value('@fieldValue', 'nvarchar(100)') AS GG002Val,
-                                        GG005.value('@fieldValue', 'nvarchar(100)') AS GG005Val,
-                                        GG009.value('@fieldValue', 'nvarchar(100)') AS GG009Val,
-                                        GG006.value('@fieldValue', 'nvarchar(200)') AS GG006Val,
-                                        GG010.value('@fieldValue', 'nvarchar(200)') AS GG010Val
-                                ) AS Extracted
-                                INNER JOIN [UOF].[dbo].[TB_WKF_FORM_VERSION] FV ON T.FORM_VERSION_ID = FV.FORM_VERSION_ID
-                                INNER JOIN [UOF].[dbo].[TB_WKF_FORM] F ON FV.FORM_ID = F.FORM_ID
-                                WHERE
-                                    T.DOC_NBR >= 'GA1003250800001'
-                                    AND F.FORM_NAME = '1003.雜項請購單'
-                                    AND T.TASK_RESULT = '0'
-                                    AND ISNULL(Extracted.GG004Val, '') <> ''                                   
-                                    AND Extracted.GG004Val NOT LIKE '無%'
-                                    AND NOT EXISTS (
-                                        SELECT 1
-                                        FROM [UOF].dbo.TB_WKF_TASK T2
-                                        CROSS APPLY T2.CURRENT_DOC.nodes('/Form/FormFieldValue/FieldItem[@fieldId=""DETAILS""]/DataGrid/Row') AS R2(RowNode)
-                                        OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG004""]') AS GG004Node2(GG004)
-                                        OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG002""]') AS GG002Node2(GG002)
-                                        OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG005""]') AS GG005Node2(GG005)
-                                        OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG009""]') AS GG009Node2(GG009)
-                                        OUTER APPLY RowNode.nodes('Cell[@fieldId=""GG006""]') AS GG006Node2(GG006)
-                                        OUTER APPLY RowNode.nodes('Cell[@fieldId=""EXTERNAL_FORM_NBR""]') AS ExternalNode(ExternalS)
-                                        OUTER APPLY (
-                                            SELECT 
-                                                GG004.value('@fieldValue','nvarchar(200)') AS GG004Val2,
-                                                GG002.value('@fieldValue','nvarchar(100)') AS GG002Val2,
-                                                GG005.value('@fieldValue','nvarchar(100)') AS GG005Val2,
-                                                GG009.value('@fieldValue','nvarchar(100)') AS GG009Val2,
-                                                GG006.value('@fieldValue','nvarchar(200)') AS GG006Val2,
-                                                ExternalS.value('@fieldValue','nvarchar(50)') AS ExternalFormNbr
-                                        ) AS Extracted2
-                                        WHERE 
-                                            T2.DOC_NBR LIKE 'GA1005%'
-                                            AND Extracted2.ExternalFormNbr = T.DOC_NBR
-                                            AND ISNULL(Extracted2.GG004Val2,'') = ISNULL(Extracted.GG004Val,'')
-                                            AND ISNULL(Extracted2.GG002Val2,'') = ISNULL(Extracted.GG002Val,'')
-                                            AND ISNULL(Extracted2.GG005Val2,'') = ISNULL(Extracted.GG005Val,'')
-                                            AND ISNULL(Extracted2.GG009Val2,'') = ISNULL(Extracted.GG009Val,'')
-                                            AND ISNULL(Extracted2.GG006Val2,'') = ISNULL(Extracted.GG006Val,'')
-                                    )
-
-
-                                    ");
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-        public void SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003_GG004_NOT_NULL(
-             string DOC_NBR,
-             string GG004,
-             string GG002,
-             string GG010,
-             string GG005,
-             string GG009,
-             string GG006,
-             string ACCOUNT,
-             string DEFAUL_NAME
-            )
-        {
-            try
-            {
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
-                using (SqlDataAdapter adapter = new SqlDataAdapter())
-                {
-                    StringBuilder sbSql = new StringBuilder();
-
-                    sbSql.AppendFormat(@"
-                                        SELECT 
-                                            T.DOC_NBR,
-                                            Extracted.GG002Val AS GG002,
-                                            Extracted.GG003Val AS GG003,
-                                            Extracted.GG004Val AS GG004,
-                                            Extracted.GG005Val AS GG005,
-                                            Extracted.GG006Val AS GG006,
-                                            Extracted.GG007Val AS GG007,
-                                            Extracted.GG008Val AS GG008,
-                                            Extracted.GG009Val AS GG009,
-                                            Extracted.GG010Val AS GG010,
-                                            Extracted.GG011Val AS GG011,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA007""]/@fieldValue)[1]', 'nvarchar(200)') AS GA007,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA010""]/@fieldValue)[1]', 'nvarchar(200)') AS GA010,
-                                            T.CURRENT_DOC.value('(/Form/FormFieldValue/FieldItem[@fieldId=""GA009""]/@fieldValue)[1]', 'nvarchar(200)') AS GA009,
-                                            F.FORM_NAME,
-                                            U.NAME,
-                                            U.ACCOUNT,
-                                            U.USER_GUID,
-                                            D.GROUP_ID,
-                                            D.TITLE_ID
-                                        FROM [UOF].dbo.TB_WKF_TASK T
-                                        CROSS APPLY T.CURRENT_DOC.nodes('/Form/FormFieldValue/FieldItem[@fieldId=""GA008""]/DataGrid/Row') AS R(RowNode)
-                                        OUTER APPLY (
-                                            SELECT
-                                                RowNode.value('(Cell[@fieldId=""GG002""]/@fieldValue)[1]', 'nvarchar(100)') AS GG002Val,
-                                                RowNode.value('(Cell[@fieldId=""GG002""]/@fieldValue)[1]', 'nvarchar(100)') AS GG003Val,
-                                                RowNode.value('(Cell[@fieldId=""GG004""]/@fieldValue)[1]', 'nvarchar(200)') AS GG004Val,
-                                                RowNode.value('(Cell[@fieldId=""GG005""]/@fieldValue)[1]', 'nvarchar(100)') AS GG005Val,
-                                                RowNode.value('(Cell[@fieldId=""GG006""]/@fieldValue)[1]', 'nvarchar(200)') AS GG006Val,
-                                                RowNode.value('(Cell[@fieldId=""GG007""]/@fieldValue)[1]', 'nvarchar(200)') AS GG007Val,
-                                                RowNode.value('(Cell[@fieldId=""GG008""]/@fieldValue)[1]', 'nvarchar(200)') AS GG008Val,
-                                                RowNode.value('(Cell[@fieldId=""GG009""]/@fieldValue)[1]', 'nvarchar(100)') AS GG009Val,
-                                                RowNode.value('(Cell[@fieldId=""GG010""]/@fieldValue)[1]', 'nvarchar(200)') AS GG010Val,
-                                                RowNode.value('(Cell[@fieldId=""GG011""]/@fieldValue)[1]', 'nvarchar(200)') AS GG011Val
-                                        ) AS Extracted
-                                        INNER JOIN [UOF].[dbo].[TB_WKF_FORM_VERSION] FV ON T.FORM_VERSION_ID = FV.FORM_VERSION_ID
-                                        INNER JOIN [UOF].[dbo].[TB_WKF_FORM] F ON FV.FORM_ID = F.FORM_ID
-                                        LEFT JOIN [UOF].[dbo].[TB_EB_USER] U ON T.USER_GUID = U.USER_GUID
-                                        LEFT JOIN [UOF].[dbo].[TB_EB_EMPL_DEP] D ON U.USER_GUID = D.USER_GUID AND D.ORDERS = '0'
-                                        WHERE
-                                            T.DOC_NBR = '{0}'
-                                            AND Extracted.GG004Val = '{1}'
-                                            AND Extracted.GG002Val = '{2}'
-                                            AND Extracted.GG010Val = '{3}'
-                                            AND Extracted.GG005Val = '{4}'
-                                            AND Extracted.GG009Val = '{5}'
-                                            AND F.FORM_NAME = '1003.雜項請購單'
-                                            AND T.TASK_RESULT = '0'
-                                            AND ISNULL(Extracted.GG004Val,'') <> ''
-                                           
-                                    ", DOC_NBR, GG004, GG002, GG010, GG005, GG009);
-
-                    adapter.SelectCommand = new SqlCommand(sbSql.ToString(), sqlConn);
-
-                    DataSet ds = new DataSet();
-                    adapter.Fill(ds, "ds1");
-
-                    if (ds.Tables["ds1"].Rows.Count >= 1)
-                    {
-                        string TEMP = ds.Tables["ds1"].Rows[0]["GA010"].ToString();
-                        string NAMES = !string.IsNullOrEmpty(TEMP) ? TEMP.Substring(0, 3) : DEFAUL_NAME;
-
-                        DataTable DT = SEARCH_UOF_TB_EB_USER(NAMES);
-                        string USER_GUID = (DT != null && DT.Rows.Count >= 1) ? DT.Rows[0]["USER_GUID"].ToString() : "";
-
-                        ADD_GRAFFAIRS_1005_TB_WKF_EXTERNAL_TASK_NOT_NULL(USER_GUID, ds.Tables["ds1"], ACCOUNT);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                // 可在此記錄 Exception
-            }
-        }
-        
-        
-       public void ADD_GRAFFAIRS_1005_TB_WKF_EXTERNAL_TASK_NOT_NULL(
-            string USER_GUID, DataTable DT, string ACCOUNT
-           )
-        {
-            // 請購人原本的部門
-            DataTable DTUSERDEP = SEARCHUOFUSERDEP(USER_GUID);
-
-            // 預設總務請購人
-            DataTable DTUSERDEP_DEFAULT = FIND_Z_UOF_FORM1005_DEFAULT_PERSON(ACCOUNT);
-
-            // 總務部人員
-            DataTable DT_Z_UOF_FORM1005_FLOW = FIND_Z_UOF_FORM1005_FLOW();
-
-            string account = "";
-            string groupId = "";
-            string jobTitleId = "";
-            string fillerName = "";
-            string fillerUserGuid = "";
-            string DEPNAME = "";
-            string DEPNO = "";
-
-            // 表單申請人要在總務部中
-            bool foundInFlow = false;
-            if (DTUSERDEP != null && DTUSERDEP.Rows.Count >= 1 &&
-                DT_Z_UOF_FORM1005_FLOW != null && DT_Z_UOF_FORM1005_FLOW.Rows.Count >= 1)
-            {
-                foreach (DataRow userRow in DTUSERDEP.Rows)
-                {
-                    foreach (DataRow flowRow in DT_Z_UOF_FORM1005_FLOW.Rows)
-                    {
-                        if (userRow["ACCOUNT"].ToString() == flowRow["ID"].ToString())
-                        {
-                            account = userRow["ACCOUNT"].ToString();
-                            groupId = userRow["GROUP_ID"].ToString();
-                            jobTitleId = userRow["TITLE_ID"].ToString();
-                            fillerName = userRow["NAME"].ToString();
-                            fillerUserGuid = userRow["USER_GUID"].ToString();
-                            DEPNAME = userRow["DEPNAME"].ToString();
-                            DEPNO = userRow["DEPNO"].ToString();
-                            foundInFlow = true;
-                            break;
-                        }
-                    }
-                    if (foundInFlow) break;
-                }
-            }
-
-            if (!foundInFlow)
-            {
-                account = DTUSERDEP_DEFAULT.Rows[0]["ACCOUNT"].ToString();
-                groupId = DTUSERDEP_DEFAULT.Rows[0]["GROUP_ID"].ToString();
-                jobTitleId = DTUSERDEP_DEFAULT.Rows[0]["TITLE_ID"].ToString();
-                fillerName = DTUSERDEP_DEFAULT.Rows[0]["NAME"].ToString();
-                fillerUserGuid = DTUSERDEP_DEFAULT.Rows[0]["USER_GUID"].ToString();
-                DEPNAME = DTUSERDEP_DEFAULT.Rows[0]["DEPNAME"].ToString();
-                DEPNO = DTUSERDEP_DEFAULT.Rows[0]["DEPNO"].ToString();
-            }
-
-            string EXTERNAL_FORM_NBR = "MERGE1003-" + DT.Rows[0]["DOC_NBR"].ToString();
-            int rowscounts = 0;
-
-            XmlDocument xmlDoc = new XmlDocument();
-            XmlElement Form = xmlDoc.CreateElement("Form");
-            string FORMID = SEARCHFORM_UOF_VERSION_ID("1005.雜項採購單");
-            if (!string.IsNullOrEmpty(FORMID))
-            {
-                Form.SetAttribute("formVersionId", FORMID);
-            }
-            Form.SetAttribute("urgentLevel", "2");
-            xmlDoc.AppendChild(Form);
-
-            XmlElement Applicant = xmlDoc.CreateElement("Applicant");
-            Applicant.SetAttribute("account", account);
-            Applicant.SetAttribute("groupId", groupId);
-            Applicant.SetAttribute("jobTitleId", jobTitleId);
-            Form.AppendChild(Applicant);
-
-            XmlElement Comment = xmlDoc.CreateElement("Comment");
-            Comment.InnerText = "申請者意見";
-            Applicant.AppendChild(Comment);
-
-            XmlElement FormFieldValue = xmlDoc.CreateElement("FormFieldValue");
-            Form.AppendChild(FormFieldValue);
-
-            // 使用 AddFieldItem 建立表單欄位
-            // string GA099 = row["GA009"].ToString();
-            AddFieldItem(xmlDoc, FormFieldValue, "ID", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA001", "如明細", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA002", DT.Rows[0]["DOC_NBR"].ToString(), fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA003", fillerName + "(" + account + ")", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA004", "如明細", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA005", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA006", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA007", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA008", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA009", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA010", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA011", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA012", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA013", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA014", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA015", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA016", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA017", "", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA999", fillerName, fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA019", "如明細", fillerName, fillerUserGuid, account);
-            AddFieldItem(xmlDoc, FormFieldValue, "GA099", DT.Rows[0]["GA009"].ToString(), fillerName, fillerUserGuid, account);
-
-            // DataGrid
-            XmlElement FieldItem = AddFieldItem(xmlDoc, FormFieldValue, "DETAILS", "", fillerName, fillerUserGuid, account);
-            XmlElement DataGrid = xmlDoc.CreateElement("DataGrid");
-            FieldItem.AppendChild(DataGrid);
-
-            foreach (DataRow od in DT.Rows)
-            {
-                XmlElement Row = xmlDoc.CreateElement("Row");
-                Row.SetAttribute("order", rowscounts.ToString());
-
-                AppendCellToRow(xmlDoc, Row, od, "GG002");
-                AppendCellToRow(xmlDoc, Row, od, "GG002B", false, od["GG002"].ToString());
-                AppendCellToRow(xmlDoc, Row, od, "GG010");
-                AppendCellToRow(xmlDoc, Row, od, "GG003");
-                AppendCellToRow(xmlDoc, Row, od, "GG004");
-                AppendCellToRow(xmlDoc, Row, od, "GG004B", false, od["GG004"].ToString());
-                AppendCellToRow(xmlDoc, Row, od, "GG005");
-                AppendCellToRow(xmlDoc, Row, od, "GG005B", false, od["GG005"].ToString());
-                AppendCellToRow(xmlDoc, Row, od, "GG009");
-                AppendCellToRow(xmlDoc, Row, od, "GG009B", false, od["GG009"].ToString());
-                AppendCellToRow(xmlDoc, Row, od, "GG006");
-                AppendCellToRow(xmlDoc, Row, od, "GG007", false, "");
-                AppendCellToRow(xmlDoc, Row, od, "GG008", false, "");
-                AppendCellToRow(xmlDoc, Row, od, "GG011", false, od["GA007"].ToString());
-                AppendCellToRow(xmlDoc, Row, od, "EXTERNAL_FORM_NBR", false, od["DOC_NBR"].ToString());
-
-                DataGrid.AppendChild(Row);
-                rowscounts++;
-            }
-
-            // 寫入資料庫
-            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-            try
-            {
-                using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
-                {
-                    string queryString = $@"
-                                    INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
-                                    (EXTERNAL_TASK_ID, FORM_INFO, STATUS, EXTERNAL_FORM_NBR)
-                                    VALUES (NEWID(), @XML, 2, '{EXTERNAL_FORM_NBR}')
-                                ";
-                    using (SqlCommand command = new SqlCommand(queryString, connection))
-                    {
-                        command.Parameters.Add("@XML", SqlDbType.NVarChar).Value = Form.OuterXml;
-                        connection.Open();
-                        command.ExecuteNonQuery();
-                    }
-                }
-            }
-            catch (Exception EX)
-            {
-
-            }
-          
-        }
-
-        public DataTable FIND_Z_UOF_FORM1005_FLOW()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                //只查 現在到上個月，CONVERT(datetime,[GA005_fieldValue])>=DATEADD(MONTH, -1,  GETDATE())
-                //過濾 已成功發出草稿的請購單+品名，[EXTERNAL_FORM_NBR_fieldValue]+[GG002_fieldValue]
-                //View_TB_WKF_TASK_APPLYBUY_MERGE，會記錄  已申請成功+申請中
-                sbSql.AppendFormat(@"  
-                                   SELECT 
-                                    [ID]
-                                    ,[NAMES]
-                                    FROM [UOF].[dbo].[Z_UOF_FORM1005_FLOW]
-                                    ");
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        public DataTable FIND_Z_UOF_FORM1005_DEFAULT_PERSON(string ACCOUNT)
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-
-                sbSql.AppendFormat(@"  
-                                   SELECT 
-                                    [GROUP_NAME] AS 'DEPNAME'
-                                    ,[TB_EB_EMPL_DEP].[GROUP_ID]+','+[GROUP_NAME]+',False' AS 'DEPNO'
-                                    ,[TB_EB_USER].[USER_GUID]
-                                    ,[ACCOUNT]
-                                    ,[NAME]
-                                    ,[TB_EB_EMPL_DEP].[GROUP_ID]
-                                    ,[TITLE_ID]     
-                                    ,[GROUP_NAME]
-                                    ,[GROUP_CODE]
-                                    FROM [UOF].[dbo].[TB_EB_USER],[UOF].[dbo].[TB_EB_EMPL_DEP],[UOF].[dbo].[TB_EB_GROUP]
-                                    WHERE [TB_EB_USER].[USER_GUID]=[TB_EB_EMPL_DEP].[USER_GUID]
-                                    AND [TB_EB_EMPL_DEP].[GROUP_ID]=[TB_EB_GROUP].[GROUP_ID]
-                                    AND ISNULL([TB_EB_GROUP].[GROUP_CODE],'')<>''
-                                    AND [GROUP_NAME] LIKE '%總務%'  
-                                    AND ACCOUNT='{0}'
-                                    ", ACCOUNT);
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        //轉入1004.總務修繕單
+//轉入1004.總務修繕單
         public void ADD_UOFGAFIXSNEW()
         {
             StringBuilder SQL = new StringBuilder();
@@ -27090,6 +23417,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_UOFGAFIXSNEW", ex);
                 Console.WriteLine("ADD_UOFGAFIXSNEW 發生錯誤：" + ex.Message);
             }
         }
@@ -27202,7 +23531,6 @@ namespace TKSCHEDULEUOF
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:ss");   // ✅ 修正為正確格式
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             StringBuilder queryString = new StringBuilder();
@@ -27395,7 +23723,6 @@ namespace TKSCHEDULEUOF
                                         )
                                     ");
 
-                 
                     using (SqlDataAdapter adapter1 = new SqlDataAdapter(sbSql.ToString(), sqlConn))
                     using (DataSet ds1 = new DataSet())
                     {                       
@@ -27551,8 +23878,9 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPUR_MOCTH_MOCTI", ex);
                 // 建議：將空 catch 區塊替換為日誌記錄，利於調試和問題追蹤。
-                // 例如: LogHelper.Error(ex, "NEWPUR_MOCTH_MOCTI 執行失敗");
             }
             // 移除空的 finally 塊
 
@@ -27570,15 +23898,11 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -27831,7 +24155,6 @@ namespace TKSCHEDULEUOF
                               
                                     ", TH001, TH002);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -27851,8 +24174,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_ERP_MOCTH_MOCTI", exLog);
                 return null;
             }
             finally
@@ -27876,8 +24201,6 @@ namespace TKSCHEDULEUOF
             string fillerUserGuid = DT.Rows[0]["USER_GUID"].ToString();
 
             // 原始程式碼中的 DEPNAME/DEPNO 未被使用於 XML，保留註解
-            // string DEPNAME = DTUPFDEP.Rows[0]["DEPNAME"].ToString();
-            // string DEPNO = DTUPFDEP.Rows[0]["DEPNO"].ToString();
 
             string EXTERNAL_FORM_NBR = DT.Rows[0]["TH001"].ToString().Trim() + DT.Rows[0]["TH002"].ToString().Trim();
 
@@ -27937,7 +24260,6 @@ namespace TKSCHEDULEUOF
             // 建立節點 <DataGrid>
             XmlElement DataGrid = xmlDoc.CreateElement("DataGrid");
             dataGridFieldItem.AppendChild(DataGrid);
-
 
             // ==========================================================
             // 2. 使用 AppendCellToRow 處理明細欄位
@@ -28054,6 +24376,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_MOCTH_MOCTI_TB_WKF_EXTERNAL_TASK2", EX);
                 // 錯誤處理
             }
             finally
@@ -28068,7 +24392,6 @@ namespace TKSCHEDULEUOF
 
             string connectionString = sqlsb.ConnectionString;
 
-            
             try
             {
                 using (SqlConnection sqlConn = new SqlConnection(connectionString))
@@ -28108,7 +24431,9 @@ namespace TKSCHEDULEUOF
                 } 
             }
             catch (Exception ex)
-            {                
+            {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PUR_MOCTH_UDF01", ex);
             }
             
         }
@@ -29195,7 +25520,6 @@ namespace TKSCHEDULEUOF
 
                     // 安全取值: 使用 ?.ToString() ?? string.Empty 處理 DBNull
                     string te001 = DR["TE001_FieldValue"]?.ToString() ?? string.Empty;
-                    // 修正：應為 TE002，而不是 TE001 = DR["TE002_FieldValue"].ToString();
                     string te002 = DR["TE002_FieldValue"]?.ToString() ?? string.Empty;
 
                     string docNbr = DR["DOC_NBR"]?.ToString() ?? string.Empty;
@@ -29551,7 +25875,6 @@ namespace TKSCHEDULEUOF
         {
             // 獲取待處理的資料表
             DataTable DT = FIND_UOF_BOMMJ();                       
-            //UPDATE_BOMMJ_BOMMK_EXE("102021041", "BOM240200012", "04001");
 
             // 使用 Null 條件運算符 (?. ) 進行簡潔的資料檢查
             if (DT?.Rows.Count >= 1)
@@ -29639,6 +25962,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("FIND_UOF_BOMMJ", ex);
                     // 建議：在此處加入日誌記錄 (Log the exception: ex)
                     return null;
                 }
@@ -29772,6 +26097,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_BOMMJ_BOMMK_EXE", ex);
                 // 建議：捕獲異常後應記錄日誌 (Log the exception: ex)，避免吞噬錯誤。
             }
             // 移除空的 finally 區塊
@@ -29795,8 +26122,6 @@ namespace TKSCHEDULEUOF
                 }
             }
         }
-
-        
 
         public DataTable FIND_UOF_MOCTA_BOMTB_BOMTC()
         {
@@ -30063,14 +26388,10 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //SqlConnection sqlConn = new SqlConnection();
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -30087,7 +26408,6 @@ namespace TKSCHEDULEUOF
                                     AND TA001='{0}' AND TA002='{1}'
                               
                                     ", TA001, TA002);
-
 
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
@@ -30138,7 +26458,6 @@ namespace TKSCHEDULEUOF
                 }
             }
         }
-
 
         public DataTable FIND_UOF_COMPA_1003()
         {
@@ -30351,6 +26670,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_COPTA_COPTB", EX);
                 resultTable = null;
             }
             finally
@@ -30467,6 +26788,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_COPTA_COPTB_EXE", EX);
                 // 異常處理（保留 catch 塊）
             }
             // 由於使用 using，不需要 finally 塊來手動釋放資源
@@ -30574,6 +26897,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_COPTC_COPTD", EX);
                 resultTable = null;
             }
             finally
@@ -30654,6 +26979,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_COPTC_COPTD_EXE", EX);
                 // 異常處理
             }
             // 由於使用 using，不需要 finally 塊來手動釋放資源
@@ -30770,12 +27097,6 @@ namespace TKSCHEDULEUOF
         public void UPDATE_COPTC_MOC_PUR_EXE(string TC001, string TC002, string MOC, string PUR)
         {
             // 雖然以下變數在 SQL 中未使用，但為了保持程式碼結構，僅保留與參數相關的處理。
-            // string TC027 = "Y";
-            // string TC048 = "N";
-            // string TD021 = "Y";
-            // string COMPANY = "TK";
-            // string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
-            // string MODI_TIME = DateTime.Now.ToString("HH:mm:ss"); // 修正原始碼中的 HH:mm:dd 為 HH:mm:ss
 
             // 處理 MOC 和 PUR 字符串
             if (!string.IsNullOrEmpty(MOC))
@@ -30869,10 +27190,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -30929,7 +27247,6 @@ namespace TKSCHEDULEUOF
 
                                     ", YYMM);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -30951,8 +27268,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_COPTE_COPTF", exLog);
                 return null;
             }
             finally
@@ -30973,7 +27292,6 @@ namespace TKSCHEDULEUOF
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
-
             if (!string.IsNullOrEmpty(MOC))
             {
                 MOC = DateTime.Now.ToString("MM/dd") + ":" + MOC + " ";
@@ -30983,9 +27301,6 @@ namespace TKSCHEDULEUOF
                 PUR = DateTime.Now.ToString("MM/dd") + ":" + PUR + " ";
             }
 
-
-
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
@@ -31147,8 +27462,6 @@ namespace TKSCHEDULEUOF
                     command.Parameters.Add("@PUR", SqlDbType.NVarChar).Value = PUR;
                     command.Parameters.Add("@TE039", SqlDbType.NVarChar).Value = TE039;
 
-
-
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
@@ -31158,9 +27471,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_COPTE_COPTF_EXE", exLog);
             }
             finally
             {
@@ -31366,8 +27680,6 @@ namespace TKSCHEDULEUOF
                     var FORMID = DR["DOC_NBR"]?.ToString().Trim() ?? string.Empty;
 
                     // ACCOUNT 和 MODIFIER 來自相同欄位
-                    // var ACCOUNT = DR["ACCOUNT"]?.ToString().Trim() ?? string.Empty; // 未使用，可以省略
-                    // var MODIFIER = DR["ACCOUNT"]?.ToString().Trim() ?? string.Empty; // 未使用，可以省略
 
                     ADD_TKRESEARCH_TBSAMPLE_EXE(FORMID, DV01, DV02, DV03, DV04, DV05, DV06, DV07, DV08, DV09, DV10, DVV01, DVV02, DVV03, DVV04, DVV05, DVV06, DVV07, DVV08, ISCLOSE);
                 }
@@ -31474,6 +27786,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_TKRESEARCH_TBSAMPLE", EX);
                 // 捕獲並處理異常 (保留 EX 變數)
                 // 可以在此處加入日誌記錄: EX.Message
                 resultTable = null;
@@ -31552,6 +27866,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TKRESEARCH_TBSAMPLE_EXE", EX);
                 // 捕獲並處理異常 (保留 EX 變數)
                 // 可以在此處加入日誌記錄: EX.Message
             }
@@ -32030,108 +28346,7 @@ namespace TKSCHEDULEUOF
             }
         }
 
-        public DataTable FIND_UOF_PURTA_PORTB_CHANGE()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-
-            SqlDataAdapter adapter1 = new SqlDataAdapter();
-            SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
-            DataSet ds1 = new DataSet();
-
-            try
-            {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
-
-                //20210902密
-                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
-
-                String connectionString;
-                sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-                sbSql.Clear();
-                sbSqlQuery.Clear();
-
-                sbSql.AppendFormat(@"  
-                                     WITH TEMP AS (
-	                                    SELECT 
-		                                    [FORM_NAME],
-		                                    [DOC_NBR],
-		                                    [CURRENT_DOC].value('(/Form/FormFieldValue/FieldItem[@fieldId=""TA001""]/@fieldValue)[1]', 'NVARCHAR(100)') AS TA001,
-                                            [CURRENT_DOC].value('(/Form/FormFieldValue/FieldItem[@fieldId=""TA002""]/@fieldValue)[1]', 'NVARCHAR(100)') AS TA002,
-                                            [CURRENT_DOC].value('(/Form/FormFieldValue/FieldItem[@fieldId=""VERSIONS""]/@fieldValue)[1]', 'NVARCHAR(100)') AS VERSIONS,
-                                            [CURRENT_DOC].value('(/Form/FormFieldValue/FieldItem[@fieldId=""TA006""]/@fieldValue)[1]', 'NVARCHAR(100)') AS TA006,                                           
-
-                                            TASK_ID,
-                                            TASK_STATUS,
-                                            TASK_RESULT
-
-                                        FROM[UOF].[dbo].TB_WKF_TASK
-                                        LEFT JOIN[UOF].[dbo].[TB_WKF_FORM_VERSION]
-                                            ON[TB_WKF_FORM_VERSION].FORM_VERSION_ID = TB_WKF_TASK.FORM_VERSION_ID
-                                        LEFT JOIN[UOF].[dbo].[TB_WKF_FORM]
-                                            ON[TB_WKF_FORM].FORM_ID = [TB_WKF_FORM_VERSION].FORM_ID                                        
-                                        WHERE [FORM_NAME] = 'PUR20.請購單變更單'
-                                        AND DOC_NBR >= 'PURTACHANGE202508270002'
-
-                                    )
-                                    SELECT TEMP.*,
-                                    (
-                                        SELECT TOP 1[TB_EB_USER].ACCOUNT
-                                        FROM[UOF].[dbo].TB_WKF_TASK_NODE
-                                        LEFT JOIN[UOF].[dbo].[TB_EB_USER]
-                                            ON[TB_EB_USER].USER_GUID = [TB_WKF_TASK_NODE].ACTUAL_SIGNER
-
-                                    WHERE 1=1
-                                        AND ISNULL([TB_WKF_TASK_NODE].ACTUAL_SIGNER,'')<>''
-	                                    AND[TB_WKF_TASK_NODE].TASK_ID = TEMP.TASK_ID
-                                       ORDER BY FINISH_TIME DESC
-                                    ) AS ACCOUNT
-                                    FROM TEMP
-                                    WHERE 1=1
-                                    AND DOC_NBR COLLATE Chinese_Taiwan_Stroke_BIN NOT IN
-                                    (
-                                        SELECT FORMID
-                                        FROM [192.168.1.105].[TKPUR].[dbo].[PURTATBUOFCHANGE]
-   
-                                    )                                    
-
-                                    ");
-
-
-                adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
-
-                sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
-                sqlConn.Open();
-                ds1.Clear();
-                // 設置查詢的超時時間，以秒為單位
-                adapter1.SelectCommand.CommandTimeout = TIMEOUT_LIMITS;
-                adapter1.Fill(ds1, "ds1");
-                sqlConn.Close();
-
-                if (ds1.Tables["ds1"].Rows.Count >= 1)
-                {
-                    return ds1.Tables["ds1"];
-
-                }
-                else
-                {
-                    return null;
-                }
-
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                sqlConn.Close();
-            }
-        }
-
-        public DataTable FIND_UOF_PURTA_PORTB_CHANGE_DETAILS()
+public DataTable FIND_UOF_PURTA_PORTB_CHANGE_DETAILS()
         {
             // 初始化 DataTable 變數
             DataTable resultTable = null;
@@ -32239,62 +28454,7 @@ namespace TKSCHEDULEUOF
             return resultTable;
         }
 
-        public void UPDATE_PURTA_PORTB_CHANGER_EXE(string DOC_NBR, string ACCOUNT, string MODIFIER, string FORMID, string TA001, string TA002, string VERSIONS, string TA006, string TB003, string TB004, string TB007, string TB009, string TB011, string TB012)
-        {
-            
-
-            //string COMPANY = "TK";
-            //string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
-            //string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
-
-
-            ////20210902密
-            //Class1 TKID = new Class1();//用new 建立類別實體
-            //SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            ////資料庫使用者密碼解密
-            //sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            //sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
-
-            //String connectionString;
-            //sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-            //StringBuilder queryString = new StringBuilder();
-            //queryString.AppendFormat(@"   
-
-
-            //                            ");
-
-            //try
-            //{
-            //    using (SqlConnection connection = new SqlConnection(sqlConn.ConnectionString))
-            //    {
-
-            //        SqlCommand command = new SqlCommand(queryString.ToString(), connection);
-            //        command.Parameters.Add("@TA001", SqlDbType.NVarChar).Value = TA001;
-
-
-            //        command.Connection.Open();
-
-            //        int count = command.ExecuteNonQuery();
-
-            //        connection.Close();
-            //        connection.Dispose();
-
-            //    }
-            //}
-            //catch
-            //{
-
-            //}
-            //finally
-            //{
-
-            //}
-        }
-
-        public string SETPURTATBUOFCHANGE(string FORMID, string TA001, string TA002, string TA006, string TB003, string TB004, string TB009, string TB011, string TB012, string TB007)
+public string SETPURTATBUOFCHANGE(string FORMID, string TA001, string TA002, string TA006, string TB003, string TB004, string TB009, string TB011, string TB012, string TB007)
         {
             StringBuilder SQL = new StringBuilder();
             SQL.AppendFormat(@" 
@@ -32312,15 +28472,9 @@ namespace TKSCHEDULEUOF
         {    
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-            //StringBuilder queryString = new StringBuilder();
-            //queryString.AppendFormat(@"
-
-            //                            ", FORMID);
 
             try
             {
@@ -32336,12 +28490,12 @@ namespace TKSCHEDULEUOF
                     connection.Close();
                     connection.Dispose();
 
-                   
                 }
             }
             catch (Exception EX)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDPURTATBUOFCHANGE", EX);
             }
             finally
             {
@@ -32515,7 +28669,9 @@ namespace TKSCHEDULEUOF
                 }
             }
             catch (Exception EX)
-            {                
+            {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPURTEPURTF", EX);
             }
            
         }
@@ -32624,12 +28780,10 @@ namespace TKSCHEDULEUOF
                 return null;
             }
         }
-        //當請購單的數量=0，手動結案
         public void UPDATE_PURTA_PURTB_TB039()
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -32657,7 +28811,6 @@ namespace TKSCHEDULEUOF
 
                     SqlCommand command = new SqlCommand(queryString.ToString(), connection);
 
-                    //command.Parameters.Add("@FORMID", SqlDbType.NVarChar).Value = FORMID;                    
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
@@ -32667,9 +28820,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PURTA_PURTB_TB039", exLog);
             }
             finally
             {
@@ -32685,7 +28839,6 @@ namespace TKSCHEDULEUOF
             DateTime Lastmonths = DateTime.Now.AddMonths(-1);
             string PUR_DATES = Lastmonths.ToString("yyyyMMdd");
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -32713,7 +28866,6 @@ namespace TKSCHEDULEUOF
 
                     SqlCommand command = new SqlCommand(queryString.ToString(), connection);
 
-                    //command.Parameters.Add("@FORMID", SqlDbType.NVarChar).Value = FORMID;                    
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
@@ -32723,16 +28875,16 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PURTA_PURTB_TB039_TB009", exLog);
             }
             finally
             {
 
             }
         }
-
 
         public void UPDATE_PURTC_PURTD()
         {
@@ -32763,6 +28915,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("UPDATE_PURTC_PURTD", ex);
                     // 單列失敗不阻斷後續處理，並記錄詳細錯誤訊息以利調查
                     System.Diagnostics.Trace.TraceError($"UPDATE_PURTC_PORTD_EXE failed for TC001='{tc001}', TC002='{tc002}', DOC_NBR='{docNbr}': {ex}");
                 }
@@ -32846,6 +29000,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_PURTC_PORTD", ex);
                 System.Diagnostics.Trace.TraceError($"FIND_UOF_PURTC_PORTD failed: {ex}");
                 return null;
             }
@@ -32908,154 +29064,14 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PURTC_PORTD_EXE", ex);
                 // 記錄錯誤但不拋出，保持與原行為相容
                 System.Diagnostics.Trace.TraceError($"UPDATE_PURTC_PORTD_EXE failed for TC001='{TC001}', TC002='{TC002}': {ex}");
             }
         }
 
-        public void UPDATE_UOF_NOT_APPROVED_PURTC_PURTE()
-        {
-            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
-            SqlConnection sqlConn = new SqlConnection();
-            string COMPANY = "TK";
-            string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
-            string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
-
-
-            //20210902密
-            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
-
-            String connectionString;
-            sqlConn = new SqlConnection(sqlsb.ConnectionString); 
-
-            StringBuilder queryString = new StringBuilder();
-
-            queryString.AppendFormat(@"   
-                                       
-                                        ---採購單檔
-                                        WITH TEMP AS (
-                                            SELECT * 
-	                                        FROM OPENQUERY
-		                                        (
-		                                        [192.168.1.223], 
-		                                        '
-		                                        SELECT 
-				                                        FORM_NAME,
-				                                        DOC_NBR,
-				                                        CURRENT_DOC.value(''(/Form/FormFieldValue/FieldItem[@fieldId=""TC001""]/@fieldValue)[1]'', ''NVARCHAR(100)'') AS TC001,
-                                                        CURRENT_DOC.value(''(/ Form / FormFieldValue / FieldItem[@fieldId = ""TC002""] / @fieldValue)[1]'', ''NVARCHAR(100)'') AS TC002,
-                                                        TASK_ID,
-                                                        TASK_STATUS,
-                                                        TASK_RESULT
-
-                                                    FROM UOF.dbo.TB_WKF_TASK
-                                                    LEFT JOIN UOF.dbo.TB_WKF_FORM_VERSION ON TB_WKF_FORM_VERSION.FORM_VERSION_ID = TB_WKF_TASK.FORM_VERSION_ID
-                                                    LEFT JOIN UOF.dbo.TB_WKF_FORM ON TB_WKF_FORM.FORM_ID = TB_WKF_FORM_VERSION.FORM_ID
-                                                    WHERE FORM_NAME = ''PUR40.採購單''
-                                                        AND TASK_RESULT  IN(''2'')
-
-                                                    '
-                                                )
-
-                                            )
-
-
-                                        UPDATE[TK].dbo.PURTC
-                                        SET TC014 = 'V'
-                                        WHERE TC014 = 'N'
-                                        AND REPLACE(PURTC.TC001 + PURTC.TC002, ' ', '') IN
-                                            (
-                                                SELECT REPLACE(PURTC.TC001 + PURTC.TC002, ' ', '')    
-                                                FROM[TK].dbo.PURTC, TEMP    
-                                                WHERE PURTC.TC014 = 'N'    
-                                                AND REPLACE(PURTC.TC001 + PURTC.TC002, ' ', '') = REPLACE(TEMP.TC001 + TEMP.TC002, ' ', '') COLLATE Chinese_Taiwan_Stroke_CI_AS
-                                            );
-
-                                       --採購變更單頭資料檔
-                                        WITH TEMP AS(
-                                            SELECT *
-                                                FROM OPENQUERY
-                                                    (
-
-                                                    [192.168.1.223],
-                                                    '
-
-                                                    SELECT
-
-                                                            FORM_NAME,
-                                                            DOC_NBR,
-                                                            CURRENT_DOC.value(''(/ Form / FormFieldValue / FieldItem[@fieldId = ""TE001""] / @fieldValue)[1]'', ''NVARCHAR(100)'') AS TE001,
-                                                            CURRENT_DOC.value(''(/ Form / FormFieldValue / FieldItem[@fieldId = ""TE002""] / @fieldValue)[1]'', ''NVARCHAR(100)'') AS TE002,
-                                                            TASK_ID,
-                                                            TASK_STATUS,
-                                                            TASK_RESULT
-                                                        FROM UOF.dbo.TB_WKF_TASK
-                                                        LEFT JOIN UOF.dbo.TB_WKF_FORM_VERSION ON TB_WKF_FORM_VERSION.FORM_VERSION_ID = TB_WKF_TASK.FORM_VERSION_ID
-                                                        LEFT JOIN UOF.dbo.TB_WKF_FORM ON TB_WKF_FORM.FORM_ID = TB_WKF_FORM_VERSION.FORM_ID
-                                                        WHERE FORM_NAME = ''PUR50.採購變更單''
-                                                            AND TASK_RESULT  IN(''2'')
-
-                                                        '
-                                                    )
-
-                                            )
-
-                                        UPDATE[TK].dbo.PURTE
-                                        SET TE017 = 'V'
-                                        WHERE TE017 = 'N'
-                                        AND REPLACE(PURTE.TE001 + PURTE.TE002, ' ', '') IN
-                                            (
-                                                SELECT REPLACE(PURTE.TE001 + PURTE.TE002, ' ', '')    
-                                                FROM[TK].dbo.PURTE, TEMP    
-                                                WHERE PURTE.TE017 = 'N'    
-                                                AND REPLACE(PURTE.TE001 + PURTE.TE002, ' ', '') = REPLACE(TEMP.TE001 + TEMP.TE002, ' ', '') COLLATE Chinese_Taiwan_Stroke_CI_AS
-                                            )
-
-                                        --主採購已作廢，採購變更也要作廢
-                                        UPDATE [TK].dbo.PURTE
-                                        SET  TE017='V' 
-                                        WHERE TE017='N' 
-                                        AND TE001+TE002 IN 
-                                        (
-                                        SELECT TC001+TC002
-                                        FROM [TK].dbo.PURTC
-                                        WHERE TC014='V'
-)
-
-                                        ");
-
-            try
-            {
-                using (SqlConnection connection = new SqlConnection(sqlConn.ConnectionString))
-                {
-
-                    SqlCommand command = new SqlCommand(queryString.ToString(), connection);
-                    //command.Parameters.Add("@TC001", SqlDbType.NVarChar).Value = TC001;
-                    //command.Parameters.Add("@TC002", SqlDbType.NVarChar).Value = TC002;
-                    ////command.Parameters.Add("@TA014", SqlDbType.NVarChar).Value = MODIFIER;
-                    //command.Parameters.Add("@UDF02", SqlDbType.NVarChar).Value = FORMID;
-
-
-                    command.Connection.Open();
-
-                    int count = command.ExecuteNonQuery();
-
-                    connection.Close();
-                    connection.Dispose();
-
-                }
-            }
-            catch
-            {
-
-            }
-            finally
-            {
-
-            }
-        }
-
-        public void UPDATE_PURTE_PURTF()
+public void UPDATE_PURTE_PURTF()
         {
             var dt = FIND_UOF_PURTE_PORTF();
             if (dt == null || dt.Rows.Count == 0)
@@ -33087,6 +29103,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("UPDATE_PURTE_PURTF", ex);
                     // 單筆失敗不阻斷整批流程，並記錄詳細錯誤方便調查
                     System.Diagnostics.Trace.TraceError($"UPDATE_PURTE_PORTF_EXE failed for TE001='{te001}', TE002='{te002}', TE003='{te003}': {ex}");
                 }
@@ -33104,10 +29122,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -33159,7 +29174,6 @@ namespace TKSCHEDULEUOF
 
                                     ");
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -33181,8 +29195,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_PURTE_PORTF", exLog);
                 return null;
             }
             finally
@@ -33207,7 +29223,6 @@ namespace TKSCHEDULEUOF
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
@@ -33419,9 +29434,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PURTE_PORTF_EXE", exLog);
             }
             finally
             {
@@ -33460,6 +29476,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("UPDATE_PURTL_PURTM_PURTN", ex);
                     // 單筆失敗不阻斷後續處理，並記錄詳細錯誤便於排查
                     System.Diagnostics.Trace.TraceError($"UPDATE_PURTL_PORTM_PURTN_EXE failed for TL001='{tl001}', TL002='{tl002}': {ex}");
                 }
@@ -33477,10 +29495,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -33531,7 +29546,6 @@ namespace TKSCHEDULEUOF
 
                                     ");
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -33553,8 +29567,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_PURTL_PORTM_PURTN", exLog);
                 return null;
             }
             finally
@@ -33568,12 +29584,10 @@ namespace TKSCHEDULEUOF
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
     
-
             string COMPANY = "TK";
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
@@ -33880,7 +29894,6 @@ namespace TKSCHEDULEUOF
 
                     command.Parameters.Add("@UDF02", SqlDbType.NVarChar).Value = FORMID;
 
-
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
@@ -33890,9 +29903,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PURTL_PORTM_PURTN_EXE", exLog);
             }
             finally
             {
@@ -33946,6 +29960,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("UPDATE_INVTB_QC_CHECKS", ex);
                     // 單筆錯誤不影響後續處理，並記錄完整錯誤方便追查
                     System.Diagnostics.Trace.TraceError(
                         $"UPDATE_INVTB_QC_CHECKS_EXE failed for TA001='{ta001}', TA002='{ta002}', TB003='{tb003}': {ex}");
@@ -33964,10 +29980,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -34051,7 +30064,6 @@ namespace TKSCHEDULEUOF
               
                                     ");
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -34073,8 +30085,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_INVTB_QC_CHECKS", exLog);
                 return null;
             }
             finally
@@ -34088,12 +30102,10 @@ namespace TKSCHEDULEUOF
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
 
-
             string COMPANY = "TK";
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
@@ -34119,7 +30131,6 @@ namespace TKSCHEDULEUOF
                     command.Parameters.Add("@TB007", SqlDbType.NVarChar).Value = TB007;
                     command.Parameters.Add("@UDF01", SqlDbType.NVarChar).Value = UDF01;
 
-
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
@@ -34129,9 +30140,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_INVTB_QC_CHECKS_EXE", exLog);
             }
             finally
             {
@@ -34189,6 +30201,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("UPDATE_PURTH_QC_CHECKS", ex);
                     // 單筆失敗不影響後續處理，並記錄錯誤細節
                     System.Diagnostics.Trace.TraceError(
                         $"UPDATE_PURTH_QC_CHECKS_EXE failed for TH001='{th001}', TH002='{th002}', TH003='{th003}': {ex}");
@@ -34207,10 +30221,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -34298,7 +30309,6 @@ namespace TKSCHEDULEUOF
               
                                     ");
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -34320,8 +30330,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_PURTH_QC_CHECKS", exLog);
                 return null;
             }
             finally
@@ -34335,12 +30347,10 @@ namespace TKSCHEDULEUOF
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
 
-
             string COMPANY = "TK";
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
@@ -34368,8 +30378,6 @@ namespace TKSCHEDULEUOF
                     command.Parameters.Add("@TH028", SqlDbType.NVarChar).Value = TH028;
                     command.Parameters.Add("@UDF01", SqlDbType.NVarChar).Value = UDF01;
 
-
-
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
@@ -34379,9 +30387,10 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_PURTH_QC_CHECKS_EXE", exLog);
             }
             finally
             {
@@ -34397,32 +30406,16 @@ namespace TKSCHEDULEUOF
         public void ADDTKMKt_visitors()
         {
             SQLiteConnection SQLiteConnection = new SQLiteConnection();
-            //string MAXID = null;
             string MAX_Fdate = null;
-
-
 
             try
             {
-                //MAXID = FINDTKMKt_visitorsMAXID();
                 MAX_Fdate = FIND_TKMKt_visitorsMAX_Fdate();
 
                 if (!string.IsNullOrEmpty(MAX_Fdate))
                 {
                     //SQLite的檔案要先copy到 F:\kldatabase.db
-                    // string path = @"data source=E:\kldatabase.db";
                     string path = @"data source=X:\kldatabase.db";
-                    //string path = @"data source=\\192.168.1.101\Users\Administrator\AppData\Roaming\CounterServerData\kldatabase.db";
-
-                    //string filePath = @"\\192.168.1.101\Users\Administrator\AppData\Roaming\CounterServerData\kldatabase.db";
-                    //if (File.Exists(filePath))
-                    //{
-                    //    MessageBox.Show("存在！");
-                    //}
-                    //else
-                    //{
-                    //    MessageBox.Show("檔案不存在！");
-                    //}
 
                     SQLiteConnection = new SQLiteConnection(path);
                     SQLiteConnection.Open();
@@ -34451,22 +30444,18 @@ namespace TKSCHEDULEUOF
 
                     else
                     {
-                        //MessageBox.Show("沒有新資料，請更新kldatabasepri 到E:");
                     }
 
                     SQLiteConnection.Close();
 
-
                 }
                 else
                 {
-                    //MessageBox.Show("沒有新資料，請更新kldatabasepri 到E:");
                 }
 
             }
             catch
             {
-                //MessageBox.Show("有錯誤");
             }
             finally
             {
@@ -34481,12 +30470,10 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 SqlDataAdapter adapter1 = new SqlDataAdapter();
                 SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -34508,7 +30495,6 @@ namespace TKSCHEDULEUOF
                 ds1.Clear();
                 adapter1.Fill(ds1, "TEMPds1");
                 sqlConn.Close();
-
 
                 if (ds1.Tables["TEMPds1"].Rows.Count >= 1)
                 {
@@ -34536,7 +30522,6 @@ namespace TKSCHEDULEUOF
         {
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconnTKMK");
 
             String connectionString;
@@ -34552,7 +30537,6 @@ namespace TKSCHEDULEUOF
                     bulkCopy.DestinationTableName = "t_visitors";
 
                     //對應資料行
-                    //bulkCopy.ColumnMappings.Add("DataTable的欄位A", "資料庫裡的資料表的的欄位A");
                     bulkCopy.ColumnMappings.Add("Fuid", "Fuid");
                     bulkCopy.ColumnMappings.Add("Fvisit_md5", "Fvisit_md5");
                     bulkCopy.ColumnMappings.Add("Fdevice_sn", "Fdevice_sn");
@@ -34576,16 +30560,12 @@ namespace TKSCHEDULEUOF
                         bulkCopy.WriteToServer(dt);
                         sqlTrans.Commit();
 
-                        //MessageBox.Show("完成");
                     }
 
                     catch (Exception)
                     {
                         sqlTrans.Rollback();
                     }
-
-
-
 
                 }
 
@@ -34601,12 +30581,10 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
 
                 sqlConn.Close();
                 sqlConn.Open();
@@ -34624,8 +30602,6 @@ namespace TKSCHEDULEUOF
 
                                     ");
 
-
-
                 cmd.Connection = sqlConn;
                 cmd.CommandTimeout = 60;
                 cmd.CommandText = sbSql.ToString();
@@ -34635,7 +30611,6 @@ namespace TKSCHEDULEUOF
                 if (result == 0)
                 {
                     tran.Rollback();    //交易取消
-
 
                 }
                 else
@@ -34654,7 +30629,6 @@ namespace TKSCHEDULEUOF
             {
                 sqlConn.Close();
             }
-
 
         }
         /// <summary>
@@ -34837,7 +30811,6 @@ namespace TKSCHEDULEUOF
                 string connectionString = sqlsb.ConnectionString;
 
                 // 2. SQL 查詢字串
-                //AND INVMB.CREATE_DATE = CONVERT(NVARCHAR(8), DATEADD(DAY, -1, GETDATE()), 112)
                 sbSql.Clear();
                 sbSql.AppendFormat(@"
                                     SELECT 
@@ -34894,10 +30867,8 @@ namespace TKSCHEDULEUOF
                 using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
                 {
                     // **** 優化：使用參數化來傳遞日期變數，防止 SQL 注入 ****
-                    //cmd.Parameters.AddWithValue("@YesterdayDate", yesterday);
 
                     sqlConn.Open();
-                    // adapter.Fill(DataSet, tableName)
                     adapter.Fill(invmbData);
                 } // Connection and Adapter are disposed here.
 
@@ -34918,7 +30889,6 @@ namespace TKSCHEDULEUOF
                     }
                     ADD_TKSCHEDULEUOF_REASCH_NEW_MB001(invmbData);
                 }
-                // else { /* 沒有資料，無需操作 */ }
 
             }
             catch (Exception ex)
@@ -34928,7 +30898,6 @@ namespace TKSCHEDULEUOF
                 // 重新拋出異常，讓呼叫方知道失敗
                 throw new Exception("處理 ERP INVMB 資料到 UOF 時發生錯誤。", ex);
             }
-            // finally 區塊已不再需要手動關閉 sqlConn，因為 using 語句會自動處理。
             // 原本的 sqlConn 變數已改為區域變數，並在 using 語句中初始化。
         }
         //用invmbData的CREATE_DATE、MB001，新增到 [TKSCHEDULEUOF].[dbo].[REASCH_NEW_MB001]
@@ -34972,7 +30941,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception EX)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TKSCHEDULEUOF_REASCH_NEW_MB001", EX);
             }
             finally { }
         }
@@ -35076,7 +31046,6 @@ namespace TKSCHEDULEUOF
             // MB009 (商品描述)
             AddFieldItem(xmlDoc, FormFieldValue, "MB009", dr["商品描述"].ToString(), fillerName, fillerUserGuid, account);
 
-
             // ==========================================================
             // 2. 後續資料庫操作 (保持不變)
             // ==========================================================
@@ -35091,7 +31060,6 @@ namespace TKSCHEDULEUOF
             connectionString = sqlConn.ConnectionString.ToString();
 
             StringBuilder queryString = new StringBuilder();
-
 
             // 假設 DBNAME 已定義
             queryString.AppendFormat(@" 
@@ -35114,8 +31082,10 @@ namespace TKSCHEDULEUOF
                     connection.Dispose();
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_INVMB_NEW_9001_TB_WKF_EXTERNAL_TASK", exLog);
                 // 錯誤處理
             }
             finally
@@ -35193,7 +31163,6 @@ namespace TKSCHEDULEUOF
                     // 設置查詢的超時時間
                     cmd.CommandTimeout = TIMEOUT_LIMITS;
 
-                    // adapter.Fill 將自動使用 cmd.Connection (sqlConn)
                     adapter.Fill(resultTable);
                 } // Connection and Adapter are disposed here.
 
@@ -35210,12 +31179,13 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_INVMB_NEW", ex);
                 // 處理和記錄錯誤訊息 (避免空的 catch 區塊)
                 Console.WriteLine($"SEARCH_INVMB_NEW 查詢品號 {MB001} 失敗。錯誤訊息: {ex.Message}");
                 // 在發生錯誤時返回 null
                 return null;
             }
-            // finally 區塊已不再需要手動關閉 sqlConn，因為 using 語句會自動處理。
         }
 
         public void ADD_ERP_INVMB_TO_UOF_9002()
@@ -35223,13 +31193,9 @@ namespace TKSCHEDULEUOF
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
             string YEATERDAY = DateTime.Now.AddDays(-1).ToString("yyyyMMdd");
-            //YEATERDAY = "20260427";
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -35241,8 +31207,6 @@ namespace TKSCHEDULEUOF
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
-
-                //YEATERDAY = "20250422";
 
                 sbSql.AppendFormat(@"                                      
                                    SELECT 
@@ -35283,7 +31247,6 @@ namespace TKSCHEDULEUOF
                 ds1.Clear();
                 adapter1.Fill(ds1, "ds1");
 
-
                 if (ds1.Tables["ds1"].Rows.Count >= 1)
                 {
                     ADD_INVMB_NEW_9002_TB_WKF_EXTERNAL_TASK(YEATERDAY);
@@ -35294,9 +31257,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_ERP_INVMB_TO_UOF_9002", exLog);
             }
             finally
             {
@@ -35393,7 +31357,6 @@ namespace TKSCHEDULEUOF
                 AppendCellToRow_string(xmlDoc, rowElement, row["單身備註"].ToString().Trim(), "TM012");
                 AppendCellToRow_string(xmlDoc, rowElement, row["變更版次"].ToString().Trim(), "TL004");
 
-
                 rowCount++;
                 XmlNode gridNode = xmlDoc.SelectSingleNode("./Form/FormFieldValue/FieldItem[@fieldId='DETAILS']/DataGrid");
                 gridNode.AppendChild(rowElement);
@@ -35421,6 +31384,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_INVMB_NEW_9002_TB_WKF_EXTERNAL_TASK", ex);
                 System.Diagnostics.Debug.WriteLine($"錯誤: {ex.Message}");
             }
         }
@@ -35435,10 +31400,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -35486,7 +31448,6 @@ namespace TKSCHEDULEUOF
 
                                     ", YEATERDAY);
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -35508,8 +31469,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_INVMB_MODIFY_9002", exLog);
                 return null;
             }
             finally
@@ -35541,10 +31504,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -35582,7 +31542,6 @@ namespace TKSCHEDULEUOF
 
                                     ");
 
-
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
                 sqlCmdBuilder1 = new SqlCommandBuilder(adapter1);
@@ -35601,15 +31560,15 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_FORM_2001", exLog);
             }
             finally
             {
                 sqlConn.Close();
             }
-
 
             return DT;
         }
@@ -35773,10 +31732,7 @@ namespace TKSCHEDULEUOF
             SqlConnection sqlConn = new SqlConnection();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -35788,8 +31744,6 @@ namespace TKSCHEDULEUOF
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
-
-                
 
                 sbSql.AppendFormat(@"                                      
                                    SELECT 
@@ -35858,7 +31812,6 @@ namespace TKSCHEDULEUOF
                 ds1.Clear();
                 adapter1.Fill(ds1, "ds1");
 
-
                 if (ds1.Tables["ds1"].Rows.Count >= 1)
                 {                   
                     foreach(DataRow DR in ds1.Tables["ds1"].Rows)
@@ -35876,9 +31829,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_UOF_FORM_2001A_TB_PROJECTS_PRODUCTS", exLog);
             }
             finally
             {
@@ -35988,6 +31942,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_UOF_FORM_2001A_TB_WKF_EXTERNAL_TASK", ex);
                 System.Diagnostics.Debug.WriteLine($"錯誤: {ex.Message}");
             }
         }
@@ -35997,10 +31953,7 @@ namespace TKSCHEDULEUOF
             SqlConnection sqlConn = new SqlConnection();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -36012,8 +31965,6 @@ namespace TKSCHEDULEUOF
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
-
-
 
                 sbSql.AppendFormat(@"                                      
                                    SELECT 
@@ -36082,8 +32033,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_UOF_FORM_2001A", exLog);
                 return null;
             }
             finally
@@ -36097,10 +32050,7 @@ namespace TKSCHEDULEUOF
             SqlConnection sqlConn = new SqlConnection();
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
@@ -36112,8 +32062,6 @@ namespace TKSCHEDULEUOF
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
-
-
 
                 sbSql.AppendFormat(@"                                      
                                     SELECT 
@@ -36140,8 +32088,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_UOF_TB_EB_USER_ACCOUNT", exLog);
                 return null;
             }
             finally
@@ -36208,6 +32158,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_TB_PROJECTS_PRODUCTS_DESIGNER_EXE", ex);
                 System.Diagnostics.Debug.WriteLine($"更新設計人員失敗: {ex.Message}");
             }
         }
@@ -36263,6 +32215,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_TB_PROJECTS_PRODUCTS_DESIGNER", ex);
                 System.Diagnostics.Debug.WriteLine($"錯誤: {ex.Message}");
                 return null;
             }
@@ -36322,6 +32276,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("NEWPURTGPURTH_AGAIN_APPLY", ex);
                 // 加入錯誤處理（可用 Log 機制記錄）
                 Console.WriteLine("錯誤：" + ex.Message);
                 // 或記錄到 Log 檔
@@ -36367,8 +32323,10 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_NEWPURTGPURTH_AGAIN_APPLY", exLog);
                 return null;
             }
         }
@@ -36445,6 +32403,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADDUOFQCINVTAINVTB_AGAIN_APPLY", ex);
                 tran?.Rollback();
                 // 建議寫入 log 或顯示錯誤
                 Console.WriteLine("更新 INVTA 時發生錯誤：" + ex.Message);
@@ -36549,6 +32509,8 @@ namespace TKSCHEDULEUOF
                 }
                 catch (Exception ex)
                 {
+                    // 20261023 錯誤寫入 Log
+                    WRITELOG("NEWPUR_MOCTH_MOCTI_AGAIN_APPLY", ex);
                     // 可選：寫入 log 或提示錯誤
                     Console.WriteLine("錯誤：" + ex.Message);
                 }
@@ -36600,8 +32562,10 @@ namespace TKSCHEDULEUOF
                     }
                 }
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("FIND_NEWPUR_MOCTH_MOCTI_AGAIN_APPLY", exLog);
                 return null;
             }
         }
@@ -36613,10 +32577,7 @@ namespace TKSCHEDULEUOF
             string YEATERDAY = DateTime.Now.AddDays(-1).ToString("yyyyMMdd");
             try
             {
-                //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
-                //sqlConn = new SqlConnection(connectionString);
 
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
@@ -36655,7 +32616,6 @@ namespace TKSCHEDULEUOF
                 ds1.Clear();
                 adapter1.Fill(ds1, "ds1");
 
-
                 if (ds1.Tables["ds1"].Rows.Count >= 1)
                 {
                     foreach (DataRow dr in ds1.Tables["ds1"].Rows)
@@ -36670,9 +32630,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_ERP_INVMB_TO_UOF_9003", exLog);
             }
             finally
             {
@@ -36711,7 +32672,6 @@ namespace TKSCHEDULEUOF
             {
                 Form.SetAttribute("formVersionId", FORM_ID);
             }
-
 
             Form.SetAttribute("urgentLevel", "2");
             //加入節點底下
@@ -36766,7 +32726,6 @@ namespace TKSCHEDULEUOF
             FieldItem.SetAttribute("fillSiteId", "");
             //加入至members節點底下
             FormFieldValue.AppendChild(FieldItem);
-
 
             //建立節點FieldItem
             //MB001	
@@ -36852,18 +32811,10 @@ namespace TKSCHEDULEUOF
             FormFieldValue.AppendChild(FieldItem);
             //加入至members節點底下
             
-
-
             ////用ADDTACK，直接啟動起單
-            //ADDTACK(Form);
 
-            //ADD TO DB
             ////string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
 
-            //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
-            //sqlConn = new SqlConnection(connectionString);
-
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
@@ -36871,9 +32822,6 @@ namespace TKSCHEDULEUOF
             connectionString = sqlConn.ConnectionString.ToString();
 
             StringBuilder queryString = new StringBuilder();
-
-
-
 
             queryString.AppendFormat(@" INSERT INTO [{0}].dbo.TB_WKF_EXTERNAL_TASK
                                          (EXTERNAL_TASK_ID,FORM_INFO,STATUS,EXTERNAL_FORM_NBR)
@@ -36897,16 +32845,16 @@ namespace TKSCHEDULEUOF
 
                 }
             }
-            catch
+            catch (Exception exLog)
             {
-
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_INVMB_NEW_9003_TB_WKF_EXTERNAL_TASK", exLog);
             }
             finally
             {
 
             }
         }
-
 
         public void ADD_2001_TO1004()
         {
@@ -37014,6 +32962,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_2001_TO1004", ex);
                 System.Diagnostics.Debug.WriteLine($"轉檔失敗: {ex.Message}");
             }
         }
@@ -37088,12 +33038,9 @@ namespace TKSCHEDULEUOF
 
             // 一般欄位
             AddFieldItem(xmlDoc, FormFieldValue, "ID", "", fillerName, fillerUserGuid, account);
-            //AddFieldItem(XmlDocument xmlDoc, XmlElement parent, string fieldId, string fieldValue, string fillerName, string fillerUserGuid, string fillerAccount, string realValue = "", string customValue = "")
-            //AddFieldItem(xmlDoc, FormFieldValue, "GA999", GA999, fillerName, fillerUserGuid, account, "", "@null");
             AddFieldItem(xmlDoc, FormFieldValue, "DV", DV, fillerName, fillerUserGuid, account, "", "");
             AddFieldItem(xmlDoc, FormFieldValue, "DV11", DV11, fillerName, fillerUserGuid, account, "", "");
             AddFieldItem(xmlDoc, FormFieldValue, "DV03", DV03, fillerName, fillerUserGuid, account, "", "");
-
 
             AddFieldItem(xmlDoc, FormFieldValue, "DV01", DV01, fillerName, fillerUserGuid, account, "", "@null");
             AddFieldItem(xmlDoc, FormFieldValue, "DV09", DV09, fillerName, fillerUserGuid, account, "", "");
@@ -37133,17 +33080,6 @@ namespace TKSCHEDULEUOF
 
             DataGrid.AppendChild(Row);
             rowscounts++;
-
-            //foreach (DataRow od in DT.Rows)
-            //{
-            //    XmlElement Row = xmlDoc.CreateElement("Row");
-            //    Row.SetAttribute("order", rowscounts.ToString());
-
-            //    AppendCellToRow(xmlDoc, Row, od, "GG002");
-
-            //    DataGrid.AppendChild(Row);
-            //    rowscounts++;
-            //}
 
             // 寫入資料庫
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
@@ -37276,6 +33212,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_2001_TO1008", ex);
                 System.Diagnostics.Debug.WriteLine($"轉換 2001 到 1008 失敗: {ex.Message}");
             }
         }
@@ -37347,12 +33285,9 @@ namespace TKSCHEDULEUOF
 
             // 一般欄位
             AddFieldItem(xmlDoc, FormFieldValue, "ID", "", fillerName, fillerUserGuid, account);
-            //AddFieldItem(XmlDocument xmlDoc, XmlElement parent, string fieldId, string fieldValue, string fillerName, string fillerUserGuid, string fillerAccount, string realValue = "", string customValue = "")
-            //AddFieldItem(xmlDoc, FormFieldValue, "GA999", GA999, fillerName, fillerUserGuid, account, "", "@null");
             AddFieldItem(xmlDoc, FormFieldValue, "DV", DV, fillerName, fillerUserGuid, account, "", "");
             AddFieldItem(xmlDoc, FormFieldValue, "DV11", DV11, fillerName, fillerUserGuid, account, "", "");
             AddFieldItem(xmlDoc, FormFieldValue, "DV03", DV03, fillerName, fillerUserGuid, account, "", "");
-
 
             AddFieldItem(xmlDoc, FormFieldValue, "DV01", DV01, fillerName, fillerUserGuid, account, "", "@null");
             AddFieldItem(xmlDoc, FormFieldValue, "DV09", DV09, fillerName, fillerUserGuid, account, "", "");
@@ -37391,17 +33326,6 @@ namespace TKSCHEDULEUOF
             DataGrid.AppendChild(Row);
             rowscounts++;
 
-            //foreach (DataRow od in DT.Rows)
-            //{
-            //    XmlElement Row = xmlDoc.CreateElement("Row");
-            //    Row.SetAttribute("order", rowscounts.ToString());
-
-            //    AppendCellToRow(xmlDoc, Row, od, "GG002");
-
-            //    DataGrid.AppendChild(Row);
-            //    rowscounts++;
-            //}
-
             // 寫入資料庫
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
@@ -37421,14 +33345,12 @@ namespace TKSCHEDULEUOF
             }
         }
 
-
         public DataTable FIND_UOF_100A_COPMA()
         {
             try
             {
                 var ds1 = new DataSet();
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
-
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 using (var adapter1 = new SqlDataAdapter())
@@ -37590,6 +33512,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_TKRESEARCH_TB_ORIENTS_CHECKLISTS", ex);
                 System.Diagnostics.Debug.WriteLine($"Error in ADD_TKRESEARCH_TB_ORIENTS_CHECKLISTS: {ex.Message}");
             }
         }
@@ -37669,7 +33593,6 @@ namespace TKSCHEDULEUOF
                                         ORDER BY TC001,TC002
 
                                         ", SDATES, EDATES);
-
 
                 // 使用 using 確保 SqlConnection 在完成後或發生錯誤時會自動關閉和釋放
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -37861,7 +33784,6 @@ namespace TKSCHEDULEUOF
             PURTA.COMPANY = "TK";
             PURTA.CREATOR = "120025";
             PURTA.USR_GROUP = "103400";
-            //MOCTA.CREATE_DATE = dt1.ToString("yyyyMMdd");
             PURTA.CREATE_DATE = DateTime.Now.ToString("yyyyMMdd");
             PURTA.MODIFIER = "160115";
             PURTA.MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
@@ -38101,7 +34023,6 @@ namespace TKSCHEDULEUOF
             SqlConnection sqlConn = new SqlConnection();
             SqlTransaction tran = null;
             SqlCommand cmd = new SqlCommand();
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
@@ -38112,7 +34033,6 @@ namespace TKSCHEDULEUOF
             tran = sqlConn.BeginTransaction();
 
             sbSql.Clear();
-            //UPDATE TB039='N'
 
             sbSql.AppendFormat(@" 
                                 UPDATE  [TK].dbo.PURTB SET TB039='N' WHERE ISNULL(TB039,'')=''
@@ -38120,7 +34040,6 @@ namespace TKSCHEDULEUOF
                                 SET TA011=(SELECT SUM(TB009) FROM [TK].dbo.PURTB WHERE PURTA.TA001=PURTB.TB001 AND  PURTA.TA002=PURTB.TB002)
                                 WHERE TA001='{0}' AND TA002='{1}'
                                 ", TA001, TA002);
-
 
             cmd.Connection = sqlConn;
             cmd.CommandTimeout = 60;
@@ -38137,7 +34056,6 @@ namespace TKSCHEDULEUOF
                 tran.Commit();      //執行交易  
             }
         }
-
 
         public void ADD_TKPUR_PURTA_PURTB_FROM_COPTE_COPTF()
         {
@@ -38179,14 +34097,12 @@ namespace TKSCHEDULEUOF
                             }
                             else
                             {
-                                //MessageBox.Show(TA001 + TA002 + VERSIONS + "已發出請購變更單" + DOC_NBR + " ，但未完成簽核。");
 
                             }
 
                         }
                         else
                         {
-                            //MessageBox.Show("沒有產生ERP的請購單，可以直接修改訂單再拋成請購單");
                         }
                     }
                 }
@@ -38224,7 +34140,6 @@ namespace TKSCHEDULEUOF
                                         ORDER BY TE001,TE002,TE003
 
                                         ", SDATES, EDATES);
-
 
                 // 使用 using 確保 SqlConnection 在完成後或發生錯誤時會自動關閉和釋放
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -38495,7 +34410,6 @@ namespace TKSCHEDULEUOF
             // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
             SqlConnection sqlConn = new SqlConnection();
             string PURCHID = SEARCHFORM_UOF_VERSION_ID("PUR20.請購單變更單");
-            //string PURCHID = SEARCHFORM_VERSION_ID("PUR20.請購單變更單");
 
             DataTable DT = SEARCHPURTAPURTB(TA001, TA002, VERSIONS);
             DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["TA012"].ToString());
@@ -38589,7 +34503,6 @@ namespace TKSCHEDULEUOF
             // DataGrid 加入至 TB 節點底下
             dataGridFieldItem.AppendChild(DataGrid);
 
-
             // ==========================================================
             // 2. DataGrid/Cell 建立 (使用 AppendCellToRow 統一處理)
             // ==========================================================
@@ -38632,7 +34545,6 @@ namespace TKSCHEDULEUOF
 
             //ADD TO DB
 
-            //20210902密
             SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
@@ -38659,8 +34571,6 @@ namespace TKSCHEDULEUOF
                     connection.Close();
                     connection.Dispose();
 
-                    //MessageBox.Show("已送出UOF");
-
                 }
             }
             catch
@@ -38683,13 +34593,10 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                //20210902密
                 SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
-
-
 
                 sbSql.Clear();
                 sbSqlQuery.Clear();
@@ -38705,7 +34612,6 @@ namespace TKSCHEDULEUOF
                                     ORDER BY [PURTATBCHAGE].[VERSIONS],[PURTATBCHAGE].[TA001],[PURTATBCHAGE].[TA002],[PURTATBCHAGE].[TB003]
                               
                                     ", TA001, TA002, VERSIONS);
-
 
                 adapter1 = new SqlDataAdapter(@"" + sbSql, sqlConn);
 
@@ -38726,8 +34632,10 @@ namespace TKSCHEDULEUOF
                 }
 
             }
-            catch
+            catch (Exception exLog)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCHPURTAPURTB", exLog);
                 return null;
             }
             finally
@@ -38804,6 +34712,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_TKPUR_TBPURGOODS", ex);
                 System.Diagnostics.Debug.WriteLine($"更新商品數量失敗: {ex.Message}");
             }
         }
@@ -38845,7 +34755,6 @@ namespace TKSCHEDULEUOF
                                 else
                                 {
                                     transaction.Rollback();
-                                    //System.Diagnostics.Debug.WriteLine("無符合條件的記錄可更新");
                                 }
                             }
                         }
@@ -38860,6 +34769,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("UPDATE_TK_BOMMD", ex);
                 System.Diagnostics.Debug.WriteLine($"失敗: {ex.Message}");
             }
         }
@@ -38953,6 +34864,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_UOF_MARKING_PLAN_PUR", ex);
                 Console.WriteLine("SEARCH_UOF_MARKING_PLAN_PUR 發生錯誤: " + ex.Message);
                 return null;
             }
@@ -39040,6 +34953,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("SEARCH_UOF_MARKING_PLAN_PUR_DETAILS", ex);
                 Console.WriteLine("SEARCH_UOF_MARKING_PLAN_PUR_DETAILS 發生錯誤: " + ex.Message);
                 return null;
             }
@@ -39092,7 +35007,6 @@ namespace TKSCHEDULEUOF
             // 一般欄位
             string GA002 = DT_DETAILS.Rows[0]["DOC_NBR"].ToString();
             string GA999 = "";
-            //string GA999_real = "";
             StringBuilder GA999_real = new StringBuilder();
 
             string GA018 = "否";
@@ -39138,7 +35052,6 @@ namespace TKSCHEDULEUOF
             AddFieldItem(xmlDoc, FormFieldValue, "GA099", GA099, fillerName, fillerUserGuid, account);
             AddFieldItem(xmlDoc, FormFieldValue, "GA100", GA100, fillerName, fillerUserGuid, account);
             
-
             // DataGrid 欄位
             XmlElement FieldItem = AddFieldItem(xmlDoc, FormFieldValue, "DETAILS", "", fillerName, fillerUserGuid, account);
             XmlElement DataGrid = xmlDoc.CreateElement("DataGrid");
@@ -39158,7 +35071,6 @@ namespace TKSCHEDULEUOF
                 AppendCellToRow(xmlDoc, Row, od, "GG006", false, od["GG006"].ToString());
                 AppendCellToRow(xmlDoc, Row, od, "GG010", false, od["GG010"].ToString());     
        
-
                 DataGrid.AppendChild(Row);
                 rowscounts++;
             }
@@ -39288,6 +35200,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
+                // 20261023 錯誤寫入 Log
+                WRITELOG("ADD_UOF_TB_WKF_TASK_PUR_COMMENT", ex);
                 System.Diagnostics.Debug.WriteLine($"失敗: {ex.Message}");
             }
         }
@@ -39320,33 +35234,26 @@ namespace TKSCHEDULEUOF
         }
         private void button4_Click(object sender, EventArgs e)
         {
-            //UPDATEtb_COMPANYSTATUS1();
-            //UPDATEtb_COMPANYSTATUS2();
         }
         private void button5_Click(object sender, EventArgs e)
         {
-            //ADDtb_COMPANY();
         }
 
         private void button6_Click(object sender, EventArgs e)
         {
-            //UPDATEtb_COMPANYOWNER_ID();
         }
         private void button7_Click(object sender, EventArgs e)
         {
             //ERP請購單>轉入UOF簽核
             ADDTOUOFPURTAB();
-            //ADDTB_WKF_EXTERNAL_TASK("A311", "20210415007");
         }
         private void button8_Click(object sender, EventArgs e)
         {
             //別用，改UOF送單
-            //ADDCOPTCCOPTD();
         }
         private void button9_Click(object sender, EventArgs e)
         {
             //別用，改UOF送單
-            //ADDCOPTECOPTF();
         }
         private void button10_Click(object sender, EventArgs e)
         {
@@ -39358,7 +35265,6 @@ namespace TKSCHEDULEUOF
         {
             //UOF門市督導轉入DB
             ADDTKMKdboTBSTORESCHECK();
-            //SEARCHUOFTB_WKF_TASK();
         }
         private void button12_Click(object sender, EventArgs e)
         {
@@ -39375,7 +35281,6 @@ namespace TKSCHEDULEUOF
             CHECKADDTOUOFFORBUSINESSTRIPS();
         }
 
-       
         private void button15_Click(object sender, EventArgs e)
         {
             //ERP採購單>轉入UOF簽核
@@ -39558,19 +35463,15 @@ namespace TKSCHEDULEUOF
         {
             //把UOF的1003.雜項請購單，在核單後，轉到UOF的 	1005.雜項採購單
             //將請購單，分品項都各自建立1張採購單給總務
-            string DEFAUL_NAME = "王嘩芝";
+            string DEFAUL_NAME = UOF_GA1005_DEFAULT_NAME; // 20261023 改由 App.config 設定
             ADD_UOF_FORM_GRAFFIRS_1005_GG004_ALL(DEFAUL_NAME);
 
             ////把UOF的1003.雜項請購單，在核成後，轉到UOF的 	1005.雜項採購單
             ////請購單的廠商是未指定=空白
             ////每小時轉一次
-            //string DEFAUL_NAME = "王嘩芝";
-            //ADD_UOF_FORM_GRAFFIRS_1005_GG004_NULL(DEFAUL_NAME);
             ////會依請購單的廠商有指定，合併採購單
             /// 一天轉1次，要併單
             ////預設總務的請購人=150010 
-            //string ACCOUNT = "000002";
-            //ADD_UOF_FORM_GRAFFIRS_1005_GG004_NOT_NULL(ACCOUNT, DEFAUL_NAME);
 
             //更新附件
             //來源有才更新，來源沒有附件就不更新
@@ -39622,7 +35523,6 @@ namespace TKSCHEDULEUOF
             //沒有使用
             NEWTBUOFQC1001();
         }
-
 
         private void button51_Click(object sender, EventArgs e)
         {
@@ -39758,7 +35658,6 @@ namespace TKSCHEDULEUOF
             //"2221100100"
             string[] MA_DATA = new string[] {
            "2221104300"
-
 
             };
 
@@ -40050,13 +35949,11 @@ namespace TKSCHEDULEUOF
                 }
             }
 
-
             MessageBox.Show("OK");
 
         }
         private void button100_Click(object sender, EventArgs e)
         {
-            //當請購單的數量=0，手動結案
             UPDATE_PURTA_PURTB_TB039();
             //當請購單的需求日，已過期1個月，請購數量=0，手動結案
             UPDATE_PURTA_PURTB_TB039_TB009();
@@ -40288,7 +36185,6 @@ namespace TKSCHEDULEUOF
             MessageBox.Show("OK");
         }
         #endregion
-
 
     }
 }
