@@ -45,6 +45,9 @@ namespace TKSCHEDULEUOF
         private const int LOG_SLOW_JOB_SECONDS = 5;
         // 20261023 Log 保留天數
         private const int LOG_KEEP_DAYS = 30;
+        // 20261023 解密後的連線字串快取
+        private static readonly Dictionary<string, string> CONNSTR_CACHE = new Dictionary<string, string>();
+        private static readonly object CONNSTR_LOCK = new object();
         int TIMEOUT_LIMITS = 240;      
 
         //測試ID = "";
@@ -995,6 +998,28 @@ namespace TKSCHEDULEUOF
         }
 
         /// <summary>
+        /// 20261023 取得解密後的資料庫連線(App.config 的 connectionStrings 名稱，例如 dberp、dbUOF、dbconn)
+        /// 第一次使用時解密並快取，之後直接取用；每次回傳新的物件，呼叫端可自行修改屬性
+        /// </summary>
+        private SqlConnectionStringBuilder GETCONNSTRBUILDER(string name)
+        {
+            string cs;
+            lock (CONNSTR_LOCK)
+            {
+                if (!CONNSTR_CACHE.TryGetValue(name, out cs))
+                {
+                    Class1 TKID = new Class1();
+                    SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings[name].ConnectionString);
+                    sqlsb.Password = TKID.Decryption(sqlsb.Password);
+                    sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                    cs = sqlsb.ConnectionString;
+                    CONNSTR_CACHE[name] = cs;
+                }
+            }
+            return new SqlConnectionStringBuilder(cs);
+        }
+
+        /// <summary>
         /// 20261023 執行單一排程工作並記錄：
         /// 1. 發生錯誤一定寫 Log
         /// 2. 執行時間 >= LOG_SLOW_JOB_SECONDS 秒才寫耗時(避免每分鐘的工作把 Log 塞爆)
@@ -1084,11 +1109,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1122,11 +1143,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1174,10 +1191,7 @@ namespace TKSCHEDULEUOF
                 };
 
                 // SQL Conn & Tran
-                var TKID = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -1270,12 +1284,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();// 解密類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1357,12 +1366,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1488,12 +1492,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1617,12 +1616,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1715,10 +1709,7 @@ namespace TKSCHEDULEUOF
                 if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
                     return; // 沒資料就不執行
 
-                Class1 TKID = new Class1(); // 解密
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1770,10 +1761,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1828,10 +1816,7 @@ namespace TKSCHEDULEUOF
                 if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
                     return; // 沒資料就不執行
 
-                Class1 TKID = new Class1(); // 解密
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1882,10 +1867,7 @@ namespace TKSCHEDULEUOF
                 if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
                     return; // 沒資料就不執行
 
-                Class1 TKID = new Class1(); // 解密
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -1935,13 +1917,12 @@ namespace TKSCHEDULEUOF
         //訂單-國內
         public DataSet SEARCHMANULINE6(string Sday)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 20210902密碼解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -1995,12 +1976,11 @@ namespace TKSCHEDULEUOF
 
         public DataSet SEARCHMANULINE7(string Sday)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -2054,12 +2034,11 @@ namespace TKSCHEDULEUOF
 
         public DataSet SEARCHMANULINE8(string Sday)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -2674,11 +2653,8 @@ namespace TKSCHEDULEUOF
         /// <returns></returns>
         private string BuildDecryptedConnection(string configName)
         {
-            Class1 tkid = new Class1();
-            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings[configName].ConnectionString);
-            builder.Password = tkid.Decryption(builder.Password);
-            builder.UserID = tkid.Decryption(builder.UserID);
-            return builder.ConnectionString;
+            // 20261023 改用共用的 GETCONNSTRBUILDER
+            return GETCONNSTRBUILDER(configName).ConnectionString;
         }
         /// <summary>
         /// 找出申請者的GROUP_ID
@@ -2924,6 +2900,8 @@ namespace TKSCHEDULEUOF
         /// </summary>
         public void ADDTOUOFPURTAB()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 string connectionString = BuildDecryptedConnection("dberp");
@@ -3290,10 +3268,7 @@ namespace TKSCHEDULEUOF
 
             //20210902密
             // 解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             // 建立連線
             string connectionString = sqlsb.ConnectionString;
@@ -3351,10 +3326,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -3722,12 +3694,7 @@ namespace TKSCHEDULEUOF
             //sqlConn = new SqlConnection(connectionString);
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -3969,10 +3936,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -4026,12 +3990,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密物件
-                Class1 TKID = new Class1();
-
-                // 取得並解密連線字串
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 // 建立 SQL 連線
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -4403,10 +4362,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -4454,12 +4410,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密物件
-                Class1 TKID = new Class1();
-
-                // 取得並解密連線字串
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 // 建立 SQL 連線
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -4781,11 +4732,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -4835,12 +4782,7 @@ namespace TKSCHEDULEUOF
         {            
             try
             {
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -5020,10 +4962,7 @@ namespace TKSCHEDULEUOF
 
 
                             // 解密連線字串
-                            Class1 TKID2 = new Class1();
-                            SqlConnectionStringBuilder sqlsb2 = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                            sqlsb2.Password = TKID2.Decryption(sqlsb2.Password);
-                            sqlsb2.UserID = TKID2.Decryption(sqlsb2.UserID);
+                            SqlConnectionStringBuilder sqlsb2 = GETCONNSTRBUILDER("dbUOF");
 
                             string connectionString2 = sqlsb2.ConnectionString;
 
@@ -5074,11 +5013,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 StringBuilder sbSql = new StringBuilder();
                 sbSql.AppendFormat(@"
@@ -5125,13 +5060,12 @@ namespace TKSCHEDULEUOF
 
         public void ADDTOUOFFORBUSINESSTRIPS(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 // SQL 語法
                 string sql = string.Format(@"
@@ -5272,12 +5206,7 @@ namespace TKSCHEDULEUOF
                     //sqlConn = new SqlConnection(connectionString);
 
                     //20210902密
-                    Class1 TKID2 = new Class1();//用new 建立類別實體
-                    SqlConnectionStringBuilder sqlsb2 = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                    //資料庫使用者密碼解密
-                    sqlsb2.Password = TKID2.Decryption(sqlsb2.Password);
-                    sqlsb2.UserID = TKID2.Decryption(sqlsb2.UserID);
+                    SqlConnectionStringBuilder sqlsb2 = GETCONNSTRBUILDER("dbUOF");
 
                     String connectionString2;
                     sqlConn = new SqlConnection(sqlsb2.ConnectionString);
@@ -5339,12 +5268,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1(); // 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -5529,12 +5453,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 使用 Class1 解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            // 解密帳號密碼
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -5588,6 +5507,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHPURTCPURTD(string TC001, string TC002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -5598,12 +5519,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -5891,6 +5807,8 @@ namespace TKSCHEDULEUOF
 
         public void NEWPURTEPURTF()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 string connectionString = BuildDecryptedConnection("dberp");
@@ -5945,6 +5863,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_PURTEPURTF_TB_WKF_EXTERNAL_TASK(string TE001, string TE002, string TE003)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             DataTable DT = SEARCHPURTEPURTF(TE001, TE002, TE003);
             DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["TE037"].ToString());
@@ -6090,12 +6010,7 @@ namespace TKSCHEDULEUOF
             //sqlConn = new SqlConnection(connectionString);
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -6141,10 +6056,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 解密類別
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -6568,11 +6480,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -6609,10 +6517,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
                
 
                 StringBuilder sbSql = new StringBuilder();
@@ -6728,10 +6633,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 以下直接寫入資料庫，整合在此方法內
-            Class1 TKID = new Class1(); // 解密類別
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -6764,10 +6666,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 string connectionString = sqlsb.ConnectionString;
 
@@ -6845,10 +6744,7 @@ namespace TKSCHEDULEUOF
 
         public void UPDATEPURTLUDF01()
         {
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -6891,18 +6787,17 @@ namespace TKSCHEDULEUOF
 
         public void ADDPURMBPURMC()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -6949,12 +6844,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密使用者帳號與密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -7181,10 +7071,7 @@ namespace TKSCHEDULEUOF
                 rowIndex++;
             }
 
-            Class1 tkid = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = tkid.Decryption(sqlsb.Password);
-            sqlsb.UserID = tkid.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
             StringBuilder queryString = new StringBuilder();
@@ -7219,6 +7106,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_PURTGPURTH_TB_WKF_EXTERNAL_TASK(string TG001, string TG002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             DataTable DT = SEARCHPURTGPURTH(TG001, TG002);
             DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["CREATOR"].ToString());
@@ -7713,12 +7602,7 @@ namespace TKSCHEDULEUOF
             //sqlConn = new SqlConnection(connectionString);
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -7763,6 +7647,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHPURTGPURTH(string TG001, string TG002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -7773,12 +7659,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -8109,11 +7990,7 @@ namespace TKSCHEDULEUOF
         public void UPDATEPURTGUDF01()
         {
             // 20210902密解密物件
-            Class1 TKID = new Class1();
-
-            var connectionStringBuilder = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            connectionStringBuilder.Password = TKID.Decryption(connectionStringBuilder.Password);
-            connectionStringBuilder.UserID = TKID.Decryption(connectionStringBuilder.UserID);
+            SqlConnectionStringBuilder connectionStringBuilder = GETCONNSTRBUILDER("dberp");
 
             string connectionString = connectionStringBuilder.ConnectionString;
 
@@ -8159,11 +8036,7 @@ namespace TKSCHEDULEUOF
         public void NEWBOMTABOMTBBOMTC()
         {
             // 建立解密物件
-            Class1 TKID = new Class1();
-
-            var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -8384,11 +8257,7 @@ namespace TKSCHEDULEUOF
 
 
             // 解密連線
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -8424,6 +8293,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHBOMTABOMTBBOMTC(string TA001, string TA002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -8434,12 +8305,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -8550,11 +8416,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 解密用
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
                 sqlConn.Open();
@@ -8605,11 +8467,7 @@ namespace TKSCHEDULEUOF
         public void ADDTKQCUOFQCPURTGPURTH()
         {
             // 建立解密物件
-            Class1 TKID = new Class1();
-
-            var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -8675,6 +8533,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHUOFQCPURTGPURTH()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -8689,12 +8549,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -8748,6 +8603,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHTKQCUOFQCPURTGPURTH()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -8762,12 +8619,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -8822,11 +8674,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密物件
-                Class1 TKID = new Class1();
-
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string connectionString = sqlsb.ConnectionString;
 
@@ -8965,10 +8813,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立加解密後的連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -9054,18 +8899,17 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_UOFQCPURTGPURTH_Applicantname()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -9118,12 +8962,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -9173,12 +9012,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -9302,10 +9136,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -9331,12 +9162,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -9408,14 +9234,12 @@ namespace TKSCHEDULEUOF
         //ERP製令變更單>轉入UOF簽核
         public void ADDUOFMOCTOMOCTP()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 20210902密碼解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -9467,14 +9291,14 @@ namespace TKSCHEDULEUOF
 
         public void UPDATEMOCTAOUDF01()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 // 20210902 密碼解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -9603,10 +9427,7 @@ namespace TKSCHEDULEUOF
                 }
 
                 // 5. INSERT
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -9638,6 +9459,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHMOCTOMOCTP(string TA001, string TA002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1;
             SqlCommandBuilder sqlCmdBuilder1;
             DataSet ds1 = new DataSet();
@@ -9645,10 +9468,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902 密碼解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -9716,10 +9536,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -9778,11 +9595,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 解密類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
                 sqlConn.Open();
@@ -9934,11 +9747,7 @@ namespace TKSCHEDULEUOF
                 rowscounts++;
             }
 
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -9971,11 +9780,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10035,11 +9840,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -10094,12 +9895,7 @@ namespace TKSCHEDULEUOF
 
         public void UPDATEACRTCUDF01()
         {
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-            // 解密密碼和使用者帳號
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -10223,10 +10019,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 建立連線字串並解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
 
@@ -10259,11 +10052,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10319,10 +10108,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);       
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
  
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -10368,11 +10154,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-              
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
           
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -10410,6 +10192,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_ACPTAACPTB_TB_WKF_EXTERNAL_TASK(string TA001, string TA002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = SEARCHACPTAACPTB(TA001, TA002);
             DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["CREATOR"].ToString());
 
@@ -10506,11 +10290,7 @@ namespace TKSCHEDULEUOF
 
             // 以下為資料庫寫入區塊，不變...
 
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ToString());
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
             sqlConn = new SqlConnection(connectionString);
@@ -10546,11 +10326,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10606,11 +10382,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10653,11 +10425,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10782,10 +10550,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -10816,11 +10581,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10876,11 +10637,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -10922,11 +10679,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
          
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -11079,11 +10832,7 @@ namespace TKSCHEDULEUOF
             // 寫入資料庫
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string connectionString = sqlsb.ConnectionString;
 
@@ -11115,11 +10864,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11177,12 +10922,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                var TKID = new Class1(); // 用 new 建立類別實體
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 string sql = @"
                             SELECT TA001, TA002, UDF01
@@ -11229,12 +10969,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902 密
-                var TKID = new Class1(); // 用 new 建立類別實體
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密（確保使用 sqlsb.UserID / sqlsb.Password）
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 // 保持原本 SQL 不變
                 string sql = @"                                
@@ -11384,10 +11119,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -11419,11 +11151,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立 Class1 實體解密帳密
-                var TKID = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 string sql = $@"
                                 SELECT *
@@ -11500,12 +11228,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11552,12 +11275,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11680,10 +11398,7 @@ namespace TKSCHEDULEUOF
                 }
 
                 // 寫入資料庫
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11713,12 +11428,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11787,11 +11497,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11831,11 +11537,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -11962,10 +11664,7 @@ namespace TKSCHEDULEUOF
                 rowscounts++;
             }
 
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -11989,11 +11688,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -12080,12 +11775,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 直接用 sqlsb.XXX 來覆寫
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -12145,12 +11835,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號與密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -12268,10 +11953,7 @@ namespace TKSCHEDULEUOF
                 AddFieldItem(xmlDoc, FormFieldValue, "QCFrm002Abns", row1002["QCFrm002Abns"].ToString(), fillerName, fillerUserGuid, account, row1002["QCFrm002Abns"].ToString(), row1002["QCFrm002Abns"].ToString());
 
                 // 處理連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string connectionString = sqlsb.ConnectionString;
 
@@ -12299,6 +11981,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_QC1002_DETAILS(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -12310,12 +11994,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -12399,12 +12078,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號與密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -12472,6 +12146,10 @@ namespace TKSCHEDULEUOF
         //DOC_NBR新增到[TKQC].[dbo].[TBUOFQC1002HCECK]
         public void ADD_TO_TBUOFQC1002HCECK(DataTable DT)
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
 
             try
             {
@@ -12479,12 +12157,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -12549,10 +12222,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -12600,6 +12270,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHUOFGA()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -12614,12 +12286,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -12671,6 +12338,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHBUYITEM()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -12685,12 +12354,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -12746,6 +12410,8 @@ namespace TKSCHEDULEUOF
         //從xmlDoc找出各節點的Attributes
         public void SEARCHUOFTB_WKF_TASK_TKGRAFFAIRS_1003(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -12753,10 +12419,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立連線字串 (解密)
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -12840,12 +12503,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -12897,6 +12555,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_UOF_GRAFFIRS_1003()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -12909,12 +12569,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -12971,6 +12626,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_UOF_TB_EB_USER(string NAME)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -12983,12 +12640,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -13152,10 +12804,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -13176,6 +12825,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCHUOFUSERDEP(string USER_GUID)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -13186,12 +12837,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -13269,6 +12915,8 @@ namespace TKSCHEDULEUOF
         }
         public DataTable SEARCHUOFUSERDEP_Defalut(string DEFAUL_NAME)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -13279,12 +12927,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -13397,12 +13040,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -13482,12 +13120,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -13562,11 +13195,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -13612,11 +13241,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -13743,10 +13368,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             string queryString = $@"
@@ -13782,12 +13404,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 解密類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -13964,12 +13581,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1(); // 解密類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -14015,12 +13627,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -14133,10 +13740,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             string queryString = $@"
@@ -14171,12 +13775,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 用new建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -14359,11 +13958,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密碼解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -14417,11 +14012,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902 密碼解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -14549,10 +14140,7 @@ namespace TKSCHEDULEUOF
             // 寫入 DB
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -14580,14 +14168,13 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_ASTTC_ACTI08(string TC001, string TC002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataSet ds1 = new DataSet();
             try
             {
                 // 建立資料庫連線並解密帳密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -14642,13 +14229,12 @@ namespace TKSCHEDULEUOF
         //ERP資產出售>轉入UOF簽核
         public void ADDUOFASTMBASTMCASTTCASTTD_ACTI09()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 建立資料庫連線並解密帳密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -14702,13 +14288,14 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_ASTTC_UDF01_ACTI09()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 // 建立資料庫連線並解密帳密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
                 sqlConn.Open();
@@ -14842,10 +14429,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             StringBuilder queryString = new StringBuilder();
@@ -14875,14 +14459,13 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_ASTTC_ACTI09(string TC001, string TC002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataSet ds1 = new DataSet();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -14932,13 +14515,12 @@ namespace TKSCHEDULEUOF
 
         public void ADDUOFASTMBASTMCASTTCASTTD_ACTI10()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -14991,13 +14573,14 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_ASTTC_UDF01_ACTI10()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
                 sqlConn.Open();
@@ -15123,10 +14706,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             string queryString = $@"
@@ -15156,6 +14736,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_ASTTC_ACTI10(string TC001, string TC002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataSet ds1 = new DataSet();
             SqlDataAdapter adapter1;
             SqlCommandBuilder sqlCmdBuilder1;
@@ -15163,10 +14745,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15251,13 +14830,12 @@ namespace TKSCHEDULEUOF
         ///ERP資產折舊>轉入UOF簽核
         public void ADDUOFASTMBASTMCASTTCASTTD_ACTI11()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15311,13 +14889,14 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_ASTTC_UDF01_ACTI11()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15444,10 +15023,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入 TB_WKF_EXTERNAL_TASK
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
             StringBuilder queryString = new StringBuilder();
@@ -15479,15 +15055,14 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_ASTTC_ACTI11(string TC001, string TC002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataSet ds1 = new DataSet();
 
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15570,13 +15145,12 @@ namespace TKSCHEDULEUOF
         //ERP資產移轉>轉入UOF簽核
         public void ADDUOFASTMBASTMCASTTEASTTE()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15630,13 +15204,14 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_ASTTC_UDF01_ASTTE()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15757,10 +15332,7 @@ namespace TKSCHEDULEUOF
 
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -15793,6 +15365,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_ASTTE_ASTTF(string TE001, string TE002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataSet ds1 = new DataSet();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -15800,10 +15374,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立資料庫連線並解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -15889,6 +15460,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_Z_UOF_SET_FORM_USERS(string FORM_NAME)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -15899,12 +15472,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -15952,10 +15520,7 @@ namespace TKSCHEDULEUOF
         public void NEW_PURTGPURIJ()
         {
             // 建立資料庫連線與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -16088,10 +15653,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
             string insertSQL = $@"
@@ -16117,12 +15679,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -16361,10 +15918,7 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_PURTI_UDF01()
         {
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -16405,18 +15959,15 @@ namespace TKSCHEDULEUOF
         //ERP COP30.銷貨單 > 轉入UOF簽核
         public void NEW_COPTGCOPTH()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -16562,10 +16113,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入 DB
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             StringBuilder queryString = new StringBuilder();
@@ -16596,13 +16144,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -16982,13 +16524,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -17030,15 +16566,12 @@ namespace TKSCHEDULEUOF
         //ERP COP40.銷退單>轉入UOF簽核
         public void NEW_COPTICOPTJ()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 //20210902密
-                Class1 TKID = new Class1(); //用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -17188,10 +16721,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入 DB
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             StringBuilder queryString = new StringBuilder();
@@ -17218,6 +16748,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_COPTI_COPTJ(string TI001, string TI002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -17225,12 +16757,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -17545,14 +17072,12 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_COPTI_UDF01()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 // 建立類別實體解密帳號密碼
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -17596,12 +17121,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 //20210902密
-                Class1 TKID = new Class1(); // 用new建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -17738,10 +17258,7 @@ namespace TKSCHEDULEUOF
                 }
 
                 // 寫入 DB
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string connectionString = sqlsb.ConnectionString;
                 StringBuilder queryString = new StringBuilder();
@@ -17774,12 +17291,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密使用者帳號與密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18010,12 +17522,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18061,12 +17568,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立 TKID 解密物件
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18200,10 +17702,7 @@ namespace TKSCHEDULEUOF
                 }
 
                 // 寫入 DB
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string connectionString = sqlsb.ConnectionString;
                 StringBuilder queryString = new StringBuilder();
@@ -18234,12 +17733,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立 TKID 解密物件
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18338,12 +17832,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立 TKID 解密物件
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18393,13 +17882,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立連線字串 (UOF 資料庫)
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號與密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18454,13 +17937,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立連線字串 (UOF 資料庫)
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18605,10 +18082,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18718,12 +18192,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18852,10 +18321,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -18878,12 +18344,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -18982,18 +18443,17 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_INVTJ_UDF01()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -19043,13 +18503,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立並解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -19178,10 +18632,7 @@ namespace TKSCHEDULEUOF
             }
 
             // ===== 寫入 DB =====
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string sql = $@"
                         INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
@@ -19210,13 +18661,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立並解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -19342,13 +18787,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立並解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -19390,13 +18829,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -19529,10 +18962,7 @@ namespace TKSCHEDULEUOF
             }
 
             // ------- 寫入 DB -------
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string sql = $@"
                         INSERT INTO [UOF].dbo.TB_WKF_EXTERNAL_TASK
@@ -19563,13 +18993,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立並解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -19771,13 +19195,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -19816,6 +19234,8 @@ namespace TKSCHEDULEUOF
 
         public void NEW_MOCTF_MOCTG()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             try
             {
@@ -19823,12 +19243,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -19886,6 +19301,8 @@ namespace TKSCHEDULEUOF
         }
         public void ADD_MOCTF_MOCTG_TB_WKF_EXTERNAL_TASK(string TF001, string TF002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             DataTable DT = SEARCH_MOCTF_MOCTG(TF001, TF002);
             DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["CREATOR"].ToString());
@@ -20189,12 +19606,7 @@ namespace TKSCHEDULEUOF
             //sqlConn = new SqlConnection(connectionString);
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -20239,6 +19651,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_MOCTF_MOCTG(string TK001, string TK002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -20249,12 +19663,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -20456,18 +19865,17 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_MOCTF_UDF01()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -20522,12 +19930,7 @@ namespace TKSCHEDULEUOF
             {
 
                 // 20210902 密碼解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -20574,6 +19977,8 @@ namespace TKSCHEDULEUOF
         //從xmlDoc找出各節點的Attributes
         public void SEARCHUOFTB_WKF_TASK_RD1002(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -20581,12 +19986,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -20709,12 +20109,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -20799,12 +20194,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -20853,17 +20243,15 @@ namespace TKSCHEDULEUOF
         //從xmlDoc找出各節點的Attributes
         public void SEARCH_UOF_TK_UOF_DESIGN_1002(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -20952,12 +20340,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21018,12 +20401,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21149,10 +20527,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             StringBuilder queryString = new StringBuilder();
@@ -21185,10 +20560,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的 SqlConnection
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21368,12 +20740,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21428,10 +20795,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的 SqlConnection
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21561,10 +20925,7 @@ namespace TKSCHEDULEUOF
             }
 
             // ------- 寫入資料庫 -------
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -21596,10 +20957,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的 SqlConnection
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21768,10 +21126,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的 SqlConnection
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21851,10 +21206,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -21897,6 +21249,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_BOMMJ_BOMMK_TB_WKF_EXTERNAL_TASK(string MJ001)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = SEARCH_BOMMJ_BOMMK(MJ001);
             if (DT == null || DT.Rows.Count == 0) return;
 
@@ -21979,11 +21333,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入 TB_WKF_EXTERNAL_TASK
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -22023,10 +21373,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 連線字串解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22184,10 +21531,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22231,10 +21575,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22296,10 +21637,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立加解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22346,6 +21684,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_MOCTC_MOCTE_TB_WKF_EXTERNAL_TASK_B(string TC001, string TC002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = SEARCH_MOCTC_MOCTE_B(TC001, TC002);
             if (DT == null || DT.Rows.Count == 0) return;
 
@@ -22426,10 +21766,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入 DB
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             string connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -22466,10 +21803,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 連線字串解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22647,10 +21981,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得解密後的連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22758,14 +22089,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 //20210902密
-                Class1 TKID = new Class1(); //用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 using (SqlDataAdapter adapter = new SqlDataAdapter(sbSql.ToString(), conn))
@@ -22832,14 +22156,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -22904,6 +22221,8 @@ namespace TKSCHEDULEUOF
 
         public string FIND_TKGAFFAIRS_TBASSINGS(string ASSINGS)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = new DataTable();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -22915,12 +22234,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -22977,18 +22291,17 @@ namespace TKSCHEDULEUOF
         /// </summary>
         public void COPTC_TC010_TC011_UPDATE()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -23065,14 +22378,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -23125,14 +22431,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -23240,14 +22539,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string sql = @"
                             SELECT  
@@ -23322,6 +22614,8 @@ namespace TKSCHEDULEUOF
 
         public string FIND_UOF_QC1006(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = new DataTable();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -23333,12 +22627,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -23407,14 +22696,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902 密
-                Class1 TKID = new Class1(); // 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -23522,14 +22804,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // --- 處理連線字串取得和解密 (依照原程式碼邏輯) ---
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 // --- 資料庫連線與操作 ---
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -23940,10 +23215,7 @@ namespace TKSCHEDULEUOF
                 // 其他欄位依需求繼續加...
 
                 // 資料庫連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string connectionString = sqlsb.ConnectionString;
 
@@ -23987,14 +23259,7 @@ namespace TKSCHEDULEUOF
         public void ADD_TB_UOF_COPMA_1001()
         {
             // 建立加密解密物件
-            Class1 TKID = new Class1();
-
-            // 讀取並解密連線字串
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -24375,14 +23640,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立加密解密物件
-                Class1 TKID = new Class1();
-
-                // 取得並解密連線字串
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -24442,10 +23700,7 @@ namespace TKSCHEDULEUOF
             string VERSION_ID = SEARCHFORM_UOF_VERSION_ID("1001.客戶基本資料表");
 
             //20210902密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             foreach (DataRow DR in dt.Rows)
@@ -24654,14 +23909,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 建立加解密物件
-                Class1 TKID = new Class1();
-
-                // 取得並解密連線字串
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -24730,11 +23978,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 建立資料庫連線字串（含解密）
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -24813,11 +24057,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 建立資料庫連線字串（含解密）
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -24897,14 +24137,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 實例化解密類別 (假設 Class1 存在於此專案中)
-                Class1 TKID = new Class1();
-
-                // 取得並解密連線字串
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                // 執行解密操作
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -24995,11 +24228,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 資料庫連線字串處理 (保持與原程式碼一致的加解密邏輯)
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -25184,6 +24413,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_POSETS()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = new DataTable();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -25192,12 +24423,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -25273,12 +24499,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 連線字串解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26002,12 +25223,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26041,13 +25257,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 20210902密
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26095,12 +25305,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26191,11 +25396,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 用 new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26267,12 +25468,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26459,12 +25655,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26540,12 +25731,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1(); // 建立實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26594,12 +25780,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26659,12 +25840,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26721,10 +25897,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -26824,10 +25997,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 using (SqlDataAdapter adapter = new SqlDataAdapter())
@@ -26994,10 +26164,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -27098,10 +26265,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 using (SqlDataAdapter adapter = new SqlDataAdapter())
@@ -27263,12 +26427,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號與密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -27332,6 +26491,8 @@ namespace TKSCHEDULEUOF
         }
         public DataTable SEARCH_UOF_GRAFFIRS_1003_GG004_NOT_NULL()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -27343,12 +26504,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -27470,10 +26626,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 using (SqlDataAdapter adapter = new SqlDataAdapter())
@@ -27697,10 +26850,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             try
             {
@@ -27728,6 +26878,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_Z_UOF_FORM1005_FLOW()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -27739,12 +26891,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -27794,6 +26941,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_Z_UOF_FORM1005_DEFAULT_PERSON(string ACCOUNT)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -27805,12 +26954,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -27921,12 +27065,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -27986,12 +27125,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -28069,10 +27203,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:ss");   // ✅ 修正為正確格式
 
             //20210902密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             StringBuilder queryString = new StringBuilder();
             queryString.AppendFormat(@"
@@ -28304,10 +27435,7 @@ namespace TKSCHEDULEUOF
             string FORMID = DOC_NBR;
 
             // 連線字串處理 (保持不變)
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 保持 SQL 語句不變 (注意：SQL 中 MODI_DATE 和 MODI_TIME 欄位可能缺少 @ 符號來引用參數)
@@ -28372,14 +27500,7 @@ namespace TKSCHEDULEUOF
         public void NEWPUR_MOCTH_MOCTI()
         {
             // 獲取並解密連線字串 (保持邏輯不變)
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             // 核心優化：使用 using 語句確保連線資源釋放
             // 移除不必要的 sqlConn 類級變數宣告和手動 close/finally 塊
@@ -28441,6 +27562,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_ERP_MOCTH_MOCTI(string TH001, string TH002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -28451,12 +27574,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -28905,12 +28023,7 @@ namespace TKSCHEDULEUOF
             // ADDTACK(Form); // 原始程式碼中註解
 
             // ADD TO DB
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -28951,12 +28064,7 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_PUR_MOCTH_UDF01()
         {            
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             string connectionString = sqlsb.ConnectionString;
 
@@ -29030,12 +28138,7 @@ namespace TKSCHEDULEUOF
         public DataTable FIND_UOF_ASTI07()
         {
             // 獲取並解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化：使用 using 語句確保連線資源自動釋放
@@ -29128,12 +28231,7 @@ namespace TKSCHEDULEUOF
             string FORMID = DOC_NBR;
 
             // 連線字串處理 (保持不變)
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句 (保持不變)
@@ -29222,12 +28320,7 @@ namespace TKSCHEDULEUOF
         public DataTable FIND_UOF_ASTI08()
         {
             // 獲取並解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化：使用 using 語句確保 SqlConnection 資源自動釋放
@@ -29323,12 +28416,7 @@ namespace TKSCHEDULEUOF
             string TC028 = MODIFIER;
 
             // 連線字串處理
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句 (保持不變)
@@ -29445,12 +28533,7 @@ namespace TKSCHEDULEUOF
         public DataTable FIND_UOF_ASTI09()
         {
             // 獲取並解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化：使用 using 語句確保 SqlConnection 資源自動釋放
@@ -29546,12 +28629,7 @@ namespace TKSCHEDULEUOF
             string TC028 = MODIFIER;
 
             // 連線字串處理
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句 (保持不變)
@@ -29674,12 +28752,7 @@ namespace TKSCHEDULEUOF
         {
             // 獲取並解密連線字串
             // 假設 Class1 和 ConfigurationManager 已被正確引用。
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化：使用 using 語句確保 SqlConnection 資源自動釋放
@@ -29772,12 +28845,7 @@ namespace TKSCHEDULEUOF
             string TC028 = MODIFIER;
 
             // **優化 3: 連線字串處理移至局部變數**
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句 (保持不變)
@@ -29923,12 +28991,7 @@ namespace TKSCHEDULEUOF
         {
             // 獲取並解密連線字串
             // 假設 Class1 和 ConfigurationManager 已被正確引用。
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化 1: 使用 using 確保 SqlConnection 資源自動釋放
@@ -30021,12 +29084,7 @@ namespace TKSCHEDULEUOF
             string TC028 = MODIFIER;
 
             // 優化 3: 連線字串處理移至局部變數，並使用 using 塊管理資源
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句 (保持不變)
@@ -30152,14 +29210,7 @@ namespace TKSCHEDULEUOF
         {
             // 獲取並解密連線字串
             // 假設 Class1 和 ConfigurationManager 已被正確引用。
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化 1: 使用 using 確保 SqlConnection 資源自動釋放
@@ -30254,14 +29305,7 @@ namespace TKSCHEDULEUOF
             string TE009 = MODIFIER; // TE009 設置為 MODIFIER
 
             // 優化 3: 連線字串處理移至局部變數
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句 (保持不變)
@@ -30372,14 +29416,7 @@ namespace TKSCHEDULEUOF
         public DataTable FIND_UOF_BOMI02()
         {
             // 獲取並解密連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化 1: 使用 using 確保 SqlConnection 資源自動釋放
@@ -30466,14 +29503,7 @@ namespace TKSCHEDULEUOF
             string UDF02 = formId;
 
             // 核心優化 3: 連線字串處理移至局部變數，不再依賴類別成員 sqlConn
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 語句
@@ -30545,14 +29575,7 @@ namespace TKSCHEDULEUOF
         {
             // 獲取並解密連線字串
             // 假設 Class1 和 ConfigurationManager 已被正確引用。
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化 1: 使用 using 確保 SqlConnection 資源自動釋放
@@ -30639,14 +29662,7 @@ namespace TKSCHEDULEUOF
             string UDF02 = formId;
 
             // 連線字串處理
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 核心優化 2: 使用 @ 符號和字串插值簡化 SQL 語句，並將所有操作合併為一個批次
@@ -30790,13 +29806,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 連線字串處理與解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                 connectionString = sqlsb.ConnectionString;
 
                 // 2. 準備 SQL 查詢
@@ -30876,13 +29886,7 @@ namespace TKSCHEDULEUOF
             string TA010 = ACCOUNT;
 
             // 1. 連線字串處理與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 取得要處理的資料 (假設 SEARCH_BOMTA_BOMTB_BOMTC 是一個有效的函式)
@@ -31052,6 +30056,8 @@ namespace TKSCHEDULEUOF
         }
         public DataTable SEARCH_BOMTA_BOMTB_BOMTC(string TA001,string TA002)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
 
@@ -31061,12 +30067,7 @@ namespace TKSCHEDULEUOF
                 //SqlConnection sqlConn = new SqlConnection();
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -31146,13 +30147,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                 connectionString = sqlsb.ConnectionString;
 
                 sbSql.Clear();
@@ -31222,13 +30217,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HHmmss"); // 使用 HHmmss 確保格式正確
 
             // 1. 連線字串處理與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-            );
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 2. 準備 SQL 語法
@@ -31295,12 +30284,7 @@ namespace TKSCHEDULEUOF
         public DataTable FIND_UOF_COPTA_COPTB()
         {
             // 取得連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 準備 SQL 查詢
@@ -31389,11 +30373,7 @@ namespace TKSCHEDULEUOF
             string MB012 = "報價單" + TA001 + '-' + TA002;
 
             // 連線字串處理與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 查詢字符串
@@ -31526,11 +30506,7 @@ namespace TKSCHEDULEUOF
             string YYMM = fullYYMM.Substring(2, 4);
 
             // 建立連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 準備 SQL 查詢
@@ -31632,11 +30608,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 連線字串處理與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 查詢字符串
@@ -31712,11 +30684,7 @@ namespace TKSCHEDULEUOF
             string YYMM = DateTime.Now.ToString("yyMM");
 
             // 建立連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 準備 SQL 查詢
@@ -31820,11 +30788,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 連線字串處理與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 查詢字符串
@@ -31894,6 +30858,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_UOF_COPTE_COPTF()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string YYMM = DateTime.Now.ToString("yyyyMM");
             YYMM = YYMM.Substring(2, 4);
 
@@ -31907,12 +30873,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -32002,6 +30963,8 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_COPTE_COPTF_EXE(string TE001, string TE002, string TE003, string FORMID, string MODIFIER, string MOC, string PUR, string TE039)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             string TE029 = "Y";
             string TE044 = "N";
@@ -32023,13 +30986,7 @@ namespace TKSCHEDULEUOF
 
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -32239,11 +31196,7 @@ namespace TKSCHEDULEUOF
             string YYMM = DateTime.Now.ToString("yyMM");
 
             // 建立連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
             string connectionString = sqlsb.ConnectionString;
 
             // 準備 SQL 查詢
@@ -32333,11 +31286,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 連線字串處理與解密
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // SQL 查詢字符串
@@ -32437,12 +31386,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 建立資料庫連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                 string connectionString = sqlsb.ConnectionString;
 
                 // 2. 建立 SQL 查詢語句
@@ -32554,12 +31498,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:ss");
 
             // 1. 建立資料庫連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 2. 建立 SQL 查詢語句
@@ -32655,12 +31594,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 建立資料庫連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                 string connectionString = sqlsb.ConnectionString;
 
                 // 2. 建立 SQL 查詢語句
@@ -32746,12 +31680,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:ss"); // 修正時間格式
 
             // 1. 建立資料庫連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 2. 建立 SQL 查詢語句 (批量更新 MOCTA 和 MOCTB)
@@ -32861,12 +31790,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 建立資料庫連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                 string connectionString = sqlsb.ConnectionString;
 
                 // 2. 建立 SQL 查詢語句
@@ -32956,12 +31880,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:ss"); // 修正時間格式
 
             // 1. 建立資料庫連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 2. 建立 SQL 查詢語句 (批量更新 PURTA 和 PURTB)
@@ -33113,6 +32032,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_UOF_PURTA_PORTB_CHANGE()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -33124,12 +32045,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -33224,12 +32140,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 建立資料庫連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
                 string connectionString = sqlsb.ConnectionString;
 
                 // 2. 建立 SQL 查詢語句
@@ -33399,13 +32310,10 @@ namespace TKSCHEDULEUOF
 
         public void ADDPURTATBUOFCHANGE(string ADDSQL)
         {    
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -33445,12 +32353,7 @@ namespace TKSCHEDULEUOF
         public void UPDATEPURTATB(string FORMID, string TA001, string TA002, string TA014)
         {
             // 1. 建立資料庫連線字串
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
             string connectionString = sqlsb.ConnectionString;
 
             // 2. 建立 SQL 查詢語句 (包含兩個 UPDATE 和一個 INSERT)
@@ -33623,11 +32526,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 1. 設定連線字串並解密
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
                 connectionString = sqlsb.ConnectionString;
             }
             catch (Exception ex)
@@ -33728,13 +32627,10 @@ namespace TKSCHEDULEUOF
         //當請購單的數量=0，手動結案
         public void UPDATE_PURTA_PURTB_TB039()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -33784,16 +32680,13 @@ namespace TKSCHEDULEUOF
         //當請購單的需求日，已過期1個月，請購數量=0，手動結案
         public void UPDATE_PURTA_PURTB_TB039_TB009()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DateTime Lastmonths = DateTime.Now.AddMonths(-1);
             string PUR_DATES = Lastmonths.ToString("yyyyMMdd");
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
 
@@ -34022,19 +32915,15 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_UOF_NOT_APPROVED_PURTC_PURTE()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string COMPANY = "TK";
             string MODI_DATE = DateTime.Now.ToString("yyyyMMdd");
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString); 
@@ -34206,6 +33095,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_UOF_PURTE_PORTF()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -34217,12 +33108,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -34307,6 +33193,8 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_PURTE_PORTF_EXE(string TE001, string TE002, string TE003, string FORMID, string MODIFIER)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string TC001 = TE001;
             string TC002 = TE002;
             string TD001 = TE001;
@@ -34320,13 +33208,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -34586,6 +33468,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_UOF_PURTL_PORTM_PURTN()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -34597,12 +33481,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -34686,6 +33565,8 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_PURTL_PORTM_PURTN_EXE(string TL001, string TL002, string FORMID, string MODIFIER)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
     
 
             string COMPANY = "TK";
@@ -34693,13 +33574,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35080,6 +33955,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_UOF_INVTB_QC_CHECKS()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -35091,12 +33968,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35213,6 +34085,8 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_INVTB_QC_CHECKS_EXE(string TA001, string TA002, string TB003, string TB007, string UDF01)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
 
             string COMPANY = "TK";
@@ -35220,13 +34094,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35330,6 +34198,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable FIND_UOF_PURTH_QC_CHECKS()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -35341,12 +34211,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35467,6 +34332,8 @@ namespace TKSCHEDULEUOF
 
         public void UPDATE_PURTH_QC_CHECKS_EXE(string TH001, string TH002, string TH003, string TH007,string TH028, string UDF01)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
 
 
             string COMPANY = "TK";
@@ -35474,13 +34341,7 @@ namespace TKSCHEDULEUOF
             string MODI_TIME = DateTime.Now.ToString("HH:mm:dd");
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35614,17 +34475,14 @@ namespace TKSCHEDULEUOF
         }
         public string FIND_TKMKt_visitorsMAX_Fdate()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string Fdate = null;
 
             try
             {
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35676,13 +34534,10 @@ namespace TKSCHEDULEUOF
 
         public void ADDTOTKMKt_visitors(DataTable dtt_visitors)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconnTKMK"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconnTKMK");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35739,16 +34594,15 @@ namespace TKSCHEDULEUOF
 
         public void UPDATEt_visitors()
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
 
             try
             {
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -35811,12 +34665,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 string sql = @"
                                 UPDATE [TK].dbo.COPTD
@@ -35879,12 +34728,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 string sql = @"
                     UPDATE [UOF].[dbo].TB_WKF_TASK 
@@ -36114,13 +34958,7 @@ namespace TKSCHEDULEUOF
             {
                 //SQL INSERT
                 // 1. 連線字串處理 (解密)
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString
-                );
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
                 string connectionString = sqlsb.ConnectionString;
 
                 using (SqlConnection sqlConn = new SqlConnection(connectionString))
@@ -36246,12 +35084,7 @@ namespace TKSCHEDULEUOF
             // ... (省略 ADDTACK 註解部分)
 
             // ADD TO DB
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            // 資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -36387,6 +35220,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_ERP_INVMB_TO_UOF_9002()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string YEATERDAY = DateTime.Now.AddDays(-1).ToString("yyyyMMdd");
             //YEATERDAY = "20260427";
             try
@@ -36395,12 +35230,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -36570,10 +35400,7 @@ namespace TKSCHEDULEUOF
             }
 
             // ------- 寫入資料庫 -------
-            Class1 decryptor = new Class1();
-            SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-            sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+            SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
             string connectionStr = sqlBuilder.ConnectionString;
 
@@ -36600,6 +35427,8 @@ namespace TKSCHEDULEUOF
 
         public DataTable SEARCH_INVMB_MODIFY_9002(string YEATERDAY)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -36610,12 +35439,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -36708,6 +35532,8 @@ namespace TKSCHEDULEUOF
         }
         public DataTable FIND_FORM_2001()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = new DataTable();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
@@ -36719,12 +35545,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -36800,12 +35621,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 const string insertSql = @"
                     INSERT INTO [TKRESEARCH].[dbo].[TB_PROJECTS_PRODUCTS]
@@ -36920,12 +35736,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (var conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -36958,18 +35769,15 @@ namespace TKSCHEDULEUOF
         }
         public void ADD_UOF_FORM_2001A_TB_PROJECTS_PRODUCTS()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dberp22"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -37158,11 +35966,7 @@ namespace TKSCHEDULEUOF
             }
 
             // ------- 寫入資料庫 -------
-            Class1 decryptor = new Class1();
-            SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-            sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+            SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
             string connectionStr = sqlBuilder.ConnectionString;
             string externalFormNbr = dataRow["DOC_NBR"].ToString().Trim();
@@ -37189,18 +35993,15 @@ namespace TKSCHEDULEUOF
         }
         public DataTable SEARCH_UOF_FORM_2001A(string DOC_NBR)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -37292,18 +36093,15 @@ namespace TKSCHEDULEUOF
         }
         public DataTable FIND_UOF_TB_EB_USER_ACCOUNT(string ACCOUNT)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             try
             {
                 //connectionString = ConfigurationManager.ConnectionStrings["dberp"].ConnectionString;
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -37369,12 +36167,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection connection = new SqlConnection(sqlBuilder.ConnectionString))
                 {
@@ -37423,12 +36216,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
                 string query = @"
                                     SELECT 
@@ -37503,10 +36291,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 using (SqlConnection conn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -37547,11 +36332,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -37631,11 +36412,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 解密連線字串
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
                 sqlConn.Open();
@@ -37681,10 +36458,7 @@ namespace TKSCHEDULEUOF
         {
             DataTable dt = new DataTable();
 
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
             string sql = @"
                         SELECT 
@@ -37742,10 +36516,7 @@ namespace TKSCHEDULEUOF
             {
                 try
                 {
-                    Class1 TKID = new Class1();
-                    SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-                    sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                    sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                    SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                     using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                     {
@@ -37788,12 +36559,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                // 解密帳號密碼
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -37842,6 +36608,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_ERP_INVMB_TO_UOF_9003()
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string YEATERDAY = DateTime.Now.AddDays(-1).ToString("yyyyMMdd");
             try
             {
@@ -37849,12 +36617,7 @@ namespace TKSCHEDULEUOF
                 //sqlConn = new SqlConnection(connectionString);
 
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dberp"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dberp");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -37919,6 +36682,8 @@ namespace TKSCHEDULEUOF
 
         public void ADD_INVMB_NEW_9003_TB_WKF_EXTERNAL_TASK(string MB001)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             DataTable DT = SEARCH_INVMB_NEW(MB001);
             DataTable DTUPFDEP = SEARCHUOFDEP(DT.Rows[0]["CREATOR"].ToString());
 
@@ -38099,12 +36864,7 @@ namespace TKSCHEDULEUOF
             //sqlConn = new SqlConnection(connectionString);
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -38153,12 +36913,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 2001.產品開發轉試吃單 > 1004.無品號試吃製作申請單
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
                 string query = @"
                                 WITH TEMP AS (
@@ -38391,10 +37146,7 @@ namespace TKSCHEDULEUOF
             //}
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -38416,12 +37168,7 @@ namespace TKSCHEDULEUOF
         {
             try
             {
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
                 string query = @"
             WITH TEMP AS (
@@ -38656,10 +37403,7 @@ namespace TKSCHEDULEUOF
             //}
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -38683,10 +37427,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 var ds1 = new DataSet();
-                var tkId = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlsb.Password = tkId.Decryption(sqlsb.Password);
-                sqlsb.UserID = tkId.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
 
                 using (var sqlConn = new SqlConnection(sqlsb.ConnectionString))
@@ -38765,10 +37506,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                var tkId = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlsb.Password = tkId.Decryption(sqlsb.Password);
-                sqlsb.UserID = tkId.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (var connection = new SqlConnection(sqlsb.ConnectionString))
                 using (var transaction = connection.BeginTransaction())
@@ -38808,10 +37546,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                var tkId = new Class1();
-                var sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlsb.Password = tkId.Decryption(sqlsb.Password);
-                sqlsb.UserID = tkId.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 string GetInsertOrientChecklistsQuery = @"
                             INSERT INTO [TKRESEARCH].[dbo].[TB_ORIENTS_CHECKLISTS]
@@ -38917,16 +37652,7 @@ namespace TKSCHEDULEUOF
             {
                 // --- 1. 資料庫連線字串解密與建立 ---
                 // 20210902密：使用 new Class1() 實體進行解密
-                Class1 TKID = new Class1();
-
-                // 從配置檔讀取連線字串並使用 SqlConnectionStringBuilder 處理
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 StringBuilder sqlQuery = new StringBuilder();
                 sqlQuery.AppendFormat(@"
@@ -38990,14 +37716,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -39233,11 +37952,7 @@ namespace TKSCHEDULEUOF
                 purta.UDF01 = "UOF";
 
                 // 2. 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbconn");
 
                 // 3. 執行批量插入
                 using (SqlConnection connection = new SqlConnection(sqlBuilder.ConnectionString))
@@ -39382,13 +38097,12 @@ namespace TKSCHEDULEUOF
         }
         public void UPDATEPURTA_BY_COPTC_COPTD(string TA001, string TA002)
         {
+            // 20261023 改用區域變數(sqlConn, tran, cmd)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
+            SqlTransaction tran = null;
+            SqlCommand cmd = new SqlCommand();
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -39485,16 +38199,7 @@ namespace TKSCHEDULEUOF
             {
                 // --- 1. 資料庫連線字串解密與建立 ---
                 // 20210902密：使用 new Class1() 實體進行解密
-                Class1 TKID = new Class1();
-
-                // 從配置檔讀取連線字串並使用 SqlConnectionStringBuilder 處理
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-                );
-
-                // 資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 StringBuilder sqlQuery = new StringBuilder();
                 sqlQuery.AppendFormat(@"
@@ -39565,14 +38270,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString
-                );
-
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -39630,11 +38328,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
                 // 執行查詢
                 string query = @"
@@ -39669,11 +38363,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbconn");
 
                 // 執行插入
                 using (SqlConnection connection = new SqlConnection(sqlBuilder.ConnectionString))
@@ -39766,11 +38456,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
                 // 執行查詢
                 string query = @"
@@ -39806,6 +38492,8 @@ namespace TKSCHEDULEUOF
 
         public void ADDTB_WKF_EXTERNAL_TASK(string TA001, string TA002, string VERSIONS)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             string PURCHID = SEARCHFORM_UOF_VERSION_ID("PUR20.請購單變更單");
             //string PURCHID = SEARCHFORM_VERSION_ID("PUR20.請購單變更單");
 
@@ -39945,12 +38633,7 @@ namespace TKSCHEDULEUOF
             //ADD TO DB
 
             //20210902密
-            Class1 TKID = new Class1();//用new 建立類別實體
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-
-            //資料庫使用者密碼解密
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             String connectionString;
             sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -39992,6 +38675,8 @@ namespace TKSCHEDULEUOF
         }
         public DataTable SEARCHPURTAPURTB(string TA001, string TA002, string VERSIONS)
         {
+            // 20261023 改用區域變數(sqlConn)，避免和其他方法共用同一個物件而互相覆蓋
+            SqlConnection sqlConn = new SqlConnection();
             SqlDataAdapter adapter1 = new SqlDataAdapter();
             SqlCommandBuilder sqlCmdBuilder1 = new SqlCommandBuilder();
             DataSet ds1 = new DataSet();
@@ -39999,12 +38684,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 //20210902密
-                Class1 TKID = new Class1();//用new 建立類別實體
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-
-                //資料庫使用者密碼解密
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbconn");
 
                 String connectionString;
                 sqlConn = new SqlConnection(sqlsb.ConnectionString);
@@ -40061,11 +38741,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbconn");
 
                 // 執行更新
                 string query = @"
@@ -40137,11 +38813,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbconn"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbconn");
 
                 // 執行更新
                 string query = @"
@@ -40220,10 +38892,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -40299,10 +38968,7 @@ namespace TKSCHEDULEUOF
 
             try
             {
-                Class1 TKID = new Class1();
-                SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlsb.Password = TKID.Decryption(sqlsb.Password);
-                sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+                SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
                 using (SqlConnection sqlConn = new SqlConnection(sqlsb.ConnectionString))
                 {
@@ -40498,10 +39164,7 @@ namespace TKSCHEDULEUOF
             }
 
             // 寫入資料庫
-            Class1 TKID = new Class1();
-            SqlConnectionStringBuilder sqlsb = new SqlConnectionStringBuilder(ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-            sqlsb.Password = TKID.Decryption(sqlsb.Password);
-            sqlsb.UserID = TKID.Decryption(sqlsb.UserID);
+            SqlConnectionStringBuilder sqlsb = GETCONNSTRBUILDER("dbUOF");
 
             using (SqlConnection connection = new SqlConnection(sqlsb.ConnectionString))
             {
@@ -40524,11 +39187,7 @@ namespace TKSCHEDULEUOF
             try
             {
                 // 取得加密的連接字符串
-                Class1 decryptor = new Class1();
-                SqlConnectionStringBuilder sqlBuilder = new SqlConnectionStringBuilder(
-                    ConfigurationManager.ConnectionStrings["dbUOF"].ConnectionString);
-                sqlBuilder.Password = decryptor.Decryption(sqlBuilder.Password);
-                sqlBuilder.UserID = decryptor.Decryption(sqlBuilder.UserID);
+                SqlConnectionStringBuilder sqlBuilder = GETCONNSTRBUILDER("dbUOF");
 
                 // 執行更新
                 string query = @"
