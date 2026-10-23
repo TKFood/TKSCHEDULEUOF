@@ -41,6 +41,10 @@ namespace TKSCHEDULEUOF
         private bool timer6Running = false;
         // 寫 Log 用的鎖
         private static readonly object LOG_LOCK = new object();
+        // 20261023 單一工作執行超過幾秒才寫耗時 Log
+        private const int LOG_SLOW_JOB_SECONDS = 5;
+        // 20261023 Log 保留天數
+        private const int LOG_KEEP_DAYS = 30;
         int TIMEOUT_LIMITS = 240;      
 
         //測試ID = "";
@@ -119,6 +123,10 @@ namespace TKSCHEDULEUOF
         }
         private void FrmSCHEDULE_Load(object sender, EventArgs e)
         {
+            // 20261023 程式啟動紀錄、清除舊 Log
+            WRITELOG("FrmSCHEDULE_Load", "排程程式啟動");
+            CLEAN_OLD_LOGS();
+
             timer1.Enabled = true;
             timer1.Interval = 1000 * 60; // 1 分鐘
             timer1.Start();
@@ -156,9 +164,15 @@ namespace TKSCHEDULEUOF
             // 20261023 防重入：前一次還沒跑完就略過這次
             if (timer1Running) return;
             timer1Running = true;
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 TIMER1_JOBS();
+                sw.Stop();
+                if (sw.Elapsed.TotalSeconds >= 30)
+                {
+                    WRITELOG("timer1_Tick", "本次全部工作耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
             }
             catch (Exception ex)
             {
@@ -187,7 +201,7 @@ namespace TKSCHEDULEUOF
             // 20261023 改為：已過指定時間(容許時間窗內)且今天尚未執行，避免剛好錯過那一分鐘就整天沒跑
             if (SHOULD_RUN_DAILY(HHmm, ref lastRunDate_timer1))
             {
-                try
+                RUNJOB("每日行事曆(稼動率+MOC+PUR+COP)", () =>
                 {
                     BASELIMITHRSBAR1 = SEARCHBASELIMITHRS("製一線桶數");
                     BASELIMITHRSBAR1 = Math.Round(BASELIMITHRSBAR1, 0);
@@ -202,8 +216,7 @@ namespace TKSCHEDULEUOF
                     ADDTOUOFTB_EIP_SCH_MEMO_MOC(DateTime.Now.ToString("yyyyMMdd"));
                     ADDTOUOFTB_EIP_SCH_MEMO_PUR(DateTime.Now.ToString("yyyyMMdd"));
                     ADDTOUOFTB_EIP_SCH_MEMO_COP(DateTime.Now.ToString("yyyyMMdd"));
-                }
-                catch { }
+                }, true);
                 
                 //UPDATEtb_COMPANYSTATUS1();
                 //UPDATEtb_COMPANYSTATUS2();
@@ -221,9 +234,15 @@ namespace TKSCHEDULEUOF
             // 20261023 防重入：前一次還沒跑完就略過這次
             if (timer2Running) return;
             timer2Running = true;
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 TIMER2_JOBS();
+                sw.Stop();
+                if (sw.Elapsed.TotalSeconds >= 30)
+                {
+                    WRITELOG("timer2_Tick", "本次全部工作耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
             }
             catch (Exception ex)
             {
@@ -241,73 +260,65 @@ namespace TKSCHEDULEUOF
 
             // 20261023 移除重複呼叫 UPDATE_COPTD_UDF01()，下方已執行一次
 
-            try
+            RUNJOB("UPDATE_COPTD_UDF01", () =>
             {
                 //ERP-訂單明細補生產預設=N
                 //COPTD的UDF01，空白=N
 
                 UPDATE_COPTD_UDF01();
-            }
-            catch { }
+            });
            
-            try
+            RUNJOB("NEWPUR_MOCTH_MOCTI", () =>
             {
                 //ERP託外進貨>轉入UOF簽核
                 //PURMOCA2.進貨-託外進貨品質驗收單
 
                 NEWPUR_MOCTH_MOCTI();
-            }
-            catch { }
+            });
 
 
             // 轉入1004.總務修繕單
             // 存到 [TKGAFFAIRS].[dbo].[UOFGAFIXSNEW]
             //ADD_UOFGAFIXSNEW();
-            try
+            RUNJOB("ADD_UOFGAFIXSNEW", () =>
             {
                 ADD_UOFGAFIXSNEW();
-            }
-            catch { }
+            });
 
             // ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS(); 將ERP的品號匯入到TKMOC的生產說明中
             // 存到  [TKMOC].[dbo].[REPORTMOCBOMPROCESS]
-            try
+            RUNJOB("ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS", () =>
             {
                 ADD_TK_MOC_REPORTMOCBOMPROCESS_REPORTMOCBOMORIPROCESS();
-            }
-            catch { }
+            });
 
             //ADD_TK_ZINVMBBAKING ERP烘培品號轉入簽核表
             //存到 [TK].[dbo].[ZINVMBBAKING]
-            try
+            RUNJOB("ADD_TK_ZINVMBBAKING", () =>
             {
                 ADD_TK_ZINVMBBAKING();
-            }
-            catch { }
+            });
 
             //ADD_TKPUR_PURVERSIONSNUMS 更新版費
             //採購更新版費
-            try
+            RUNJOB("ADD_TKPUR_PURVERSIONSNUMS", () =>
             {
                 ADD_TKPUR_PURVERSIONSNUMS();
-            }
-            catch { }
+            });
 
             //ADD_TKPUR_PURMODELSNUMS() 更新模具費
             //採購更新模具費
-            try
+            RUNJOB("ADD_TKPUR_PURMODELSNUMS", () =>
             {
                 ADD_TKPUR_PURMODELSNUMS();
-            }
-            catch { }
+            });
 
             //UOF簽核後，產生活動代號到暫存的[TK].[dbo].[Z_POSSET]，再由[TK].[dbo].[Z_POSSET]去更新POS機資料
             //UOF簽核後，POS活動就更新到各台POS機，用 鼎新 的ERP機制
-            try
+            RUNJOB("NEW_POSET", () =>
             {
                 NEW_POSET();
-            }
-            catch { }
+            });
 
             //請購變更單，UOF核準後，自動判斷是否有採購單，如果有就產生採購變購單
             //採購要自動依請購變更單來產生採購變購單
@@ -323,95 +334,84 @@ namespace TKSCHEDULEUOF
 
             //ERP客戶轉UOF表單-1001客戶基本資料表
             //定時將ERP的新客戶資料，拋到UOF的「1001.客戶基本資料表」，產生客戶基本資料，含「信用額度」
-            try
+            RUNJOB("ADD_UOF_COPMA_1001", () =>
             {
                 ADD_UOF_COPMA_1001();
-            }
-            catch { }
+            });
 
             //轉入1006委外送驗申請單
             //將資料存到 [TKQC].[dbo].[TBUOFQC1006]
-            try
+            RUNJOB("NEWUOFQC1006", () =>
             {
                 NEWUOFQC1006();
-            }
-            catch { }
+            });
 
             //更新銷貨代收貨款
             //COPTG的TG113<>TG045+TG046就更新
-            try
+            RUNJOB("UPDATE_TK_COPTGTG113", () =>
             {
                 UPDATE_TK_COPTGTG113();
-            }
-            catch { }
+            });
 
             //更新 工程品號基本資料檔
             //更新BOMMI
             //當MI001 =MB001 AND MI004<> MB004
             //MI001=MB001 AND MI002<> MB002
-            try
+            RUNJOB("UPDATE_TK_BOMMI", () =>
             {
                 UPDATE_TK_BOMMI();
-            }
-            catch { }
+            });
 
             //官網訂單，依TC054 收貨部門，更改TC010=3大超商的總倉地址 、TC011=指定收貨的門市地址 
             //更新COPTG，用收貨部門更新成3大超商的總倉地址、指定收貨的門市地址 
-            try
+            RUNJOB("COPTC_TC010_TC011_UPDATE", () =>
             {
                 COPTC_TC010_TC011_UPDATE();
-            }
-            catch { }
+            });
 
             //轉入  行銷廣告的活動成效記錄表
             //用UOF表單「年節/產品活動或價格事宜」，產生活動記錄
-            try
+            RUNJOB("ADD_TBPROMOTIONNFEE", () =>
             {
                 ADD_TBPROMOTIONNFEE();
-            }
-            catch { }
+            });
 
             //轉入ERP的品到EBOM中
             //存到 [TK].[dbo].[BOMMI]
-            try
+            RUNJOB("NEW_BOMMI", () =>
             {
                 NEW_BOMMI();
-            }
-            catch { }
+            });
 
             //轉出工程EBOM表
             //送到UOF「BOM11.EBOM表」的表單簽核          
-            try
+            RUNJOB("NEW_BOMMJ_BOMMK", () =>
             {
                 NEW_BOMMJ_BOMMK();
-            }
-            catch { }
+            });
 
 
             //轉出BOM表
             //送到UOF「BOM02.BOM表」的表單簽核        
-            try
+            RUNJOB("NEW_BOMMC_BOMMD", () =>
             {
                 NEW_BOMMC_BOMMD();
-            }
-            catch { }
+            });
 
             //轉入10.行企類表單 1002.產品設計申請 的資料
             //存到 [TKRESEARCH].[dbo].[TK_UOF_DESIGN_1002]
-            try
+            RUNJOB("NEW_TKRESEARCH_TK_UOF_DESIGN_1002", () =>
             {
                 NEW_TKRESEARCH_TK_UOF_DESIGN_1002();
-            }
-            catch { }
+            });
 
 
             //轉入13.研發類表單:1002.設計需求內容清單
             //存到  [TKRESEARCH].[dbo].[TK_UOF_RESEARCH_1002]
-            try
+            RUNJOB("NEW_TKRESEARCH_TK_UOF_RESEARCH_1002", () =>
             {
                 NEW_TKRESEARCH_TK_UOF_RESEARCH_1002();
-            }
-            catch { }
+            });
 
             //暫停不轉入總務的外掛
             //改轉入UOF表單 1005.雜項採購單中 
@@ -427,21 +427,19 @@ namespace TKSCHEDULEUOF
 
             //把UOF的1005.雜項採購單 ，在核成後
             //轉到 [TKGAFFAIRS].[dbo].[BUYITEMREPORTS] 當報表
-            try
+            RUNJOB("ADD_TKGAFFAIRS_BUYITEMREPORTS", () =>
             {
                 ADD_TKGAFFAIRS_BUYITEMREPORTS();
-            }
-            catch { }
+            });
 
 
 
             //品保 「1002.客訴異常處理單 」 轉到 「1001.客訴品質異常處理單」
             //需要「1002.客訴異常處理單」是成立的，且要生產部門持續改善的項目S
-            try
+            RUNJOB("ADD_TO_UOF_QC1001", () =>
             {
                 ADD_TO_UOF_QC1001();
-            }
-            catch { }
+            });
 
             ////停用
             ////MOCI02.製令單 
@@ -473,22 +471,20 @@ namespace TKSCHEDULEUOF
 
             //ERP請購單
             //將ERP的 請購資料，轉到UOF「PUR10.請購單申請」做簽核
-            try
+            RUNJOB("ADDTOUOFPURTAB", () =>
             {
                 ADDTOUOFPURTAB();
 
-            }
-            catch { }
+            });
 
 
             //1001.門店督導表 
             //將UOF的「1001.門店督導表 」，到 [TKMK].[dbo].[TBSTORESCHECK]
-            try
+            RUNJOB("ADDTKMKdboTBSTORESCHECK", () =>
             {
                 ADDTKMKdboTBSTORESCHECK();
 
-            }
-            catch { }
+            });
 
 
             //20230721 暫停
@@ -511,29 +507,26 @@ namespace TKSCHEDULEUOF
 
             //採購單
             //轉到UOF「PUR40.採購單」做簽核
-            try
+            RUNJOB("NEWPURTCPURTD", () =>
             {
                 NEWPURTCPURTD();
-            }
-            catch { }
+            });
 
 
             //採購變更單
             //轉到UOF「PUR50.採購變更單 」做簽核
-            try
+            RUNJOB("NEWPURTEPURTF", () =>
             {
                 NEWPURTEPURTF();
-            }
-            catch { }
+            });
 
 
             //採購核價單
             //轉到UOF「PUR30..採購核價單 」做簽核
-            try
+            RUNJOB("NEWPURTLPURTMPURTN", () =>
             {
                 NEWPURTLPURTMPURTN();
-            }
-            catch { }
+            });
 
             //20250117 停用
             ////轉入品保檢驗
@@ -547,38 +540,34 @@ namespace TKSCHEDULEUOF
 
             //轉品保UOF驗收表單
             //將進貨單轉到UOF「PURA0.進貨-進貨品質驗收單」做簽核
-            try
+            RUNJOB("NEWPURTGPURTH", () =>
             {
                 NEWPURTGPURTH();
-            }
-            catch { }
+            });
 
 
             //轉BOM表變更單
             //將BOM表轉到UOF「BOM10.BOM變更單」做簽核
-            try
+            RUNJOB("NEWBOMTABOMTBBOMTC", () =>
             {
                 NEWBOMTABOMTBBOMTC();
-            }
-            catch { }
+            });
 
 
             //轉入品保的進貨檢驗單
             //存到[TKQC].[dbo].[UOFQCPURTGPURTH]做記錄
-            try
+            RUNJOB("ADDTKQCUOFQCPURTGPURTH", () =>
             {
                 ADDTKQCUOFQCPURTGPURTH();
-            }
-            catch { }
+            });
 
 
             //A11A客供入料單同進貨單跑進貨驗收流程
             //轉到UOF「PURA1.客供進貨-進貨品質驗收單」做簽核
-            try
+            RUNJOB("ADDUOFQCINVTAINVTB", () =>
             {
                 ADDUOFQCINVTAINVTB();
-            }
-            catch { }
+            });
 
             //try
             //{
@@ -604,9 +593,15 @@ namespace TKSCHEDULEUOF
             // 20261023 防重入：前一次還沒跑完就略過這次
             if (timer3Running) return;
             timer3Running = true;
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 TIMER3_JOBS();
+                sw.Stop();
+                if (sw.Elapsed.TotalSeconds >= 30)
+                {
+                    WRITELOG("timer3_Tick", "本次全部工作耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
             }
             catch (Exception ex)
             {
@@ -630,54 +625,47 @@ namespace TKSCHEDULEUOF
             {
                 // 最後執行日期已在 SHOULD_RUN_DAILY 內更新
 
-                try
+                RUNJOB("ADD_UOF_TB_WKF_TASK_PUR_COMMENT", () =>
                 {
                     //新增採購的簽核意見
                     ADD_UOF_TB_WKF_TASK_PUR_COMMENT();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("UPDATE_TK_BOMMD", () =>
                 {
                     //更新 - BOM品名
                     UPDATE_TK_BOMMD();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("UPDATE_TKPUR_TBPURGOODS", () =>
                 {
                     //更新-外購品物料庫存
                     UPDATE_TKPUR_TBPURGOODS();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("ADD_TKRESEARCH_TB_ORIENTS_CHECKLISTS", () =>
                 {
                     //轉入驗收條件-物料
                     ADD_TKRESEARCH_TB_ORIENTS_CHECKLISTS();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("ADD_ERP_INVMB_TO_UOF_9003", () =>
                 {
                     //ERP品號明細通知單(原料+物料)
                     ADD_ERP_INVMB_TO_UOF_9003();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("ADD_ERP_INVMB_TO_UOF_9002", () =>
                 {
                     //ERP品號變更通知單(成品+外購品)
                     ADD_ERP_INVMB_TO_UOF_9002();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("ADD_ERP_INVMB_TO_UOF_9001", () =>
                 {
                     //ERP品號通知單
                     ADD_ERP_INVMB_TO_UOF_9001();
-                }
-                catch { }
+                }, true);
 
                 try
                 {
@@ -686,26 +674,23 @@ namespace TKSCHEDULEUOF
                 }
                 catch { }
 
-                try
+                RUNJOB("UPDATE_PURTA_PURTB_TB039", () =>
                 {
                     //當請購單的數量=0，手動結案
                     UPDATE_PURTA_PURTB_TB039();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("UPDATE_PURTA_PURTB_TB039_TB009", () =>
                 {
                     //當請購單的需求日，已過期1個月，請購數量=0，手動結案
                     UPDATE_PURTA_PURTB_TB039_TB009();
-                }
-                catch { }
+                }, true);
 
-                try
+                RUNJOB("UPDATE_UOF_PUR20_TASK_RESULT", () =>
                 {
                     //作廢請購變更單不存在
                     UPDATE_UOF_PUR20_TASK_RESULT();
-                }
-                catch { }
+                }, true);
             }
         }
         /// <summary>
@@ -718,9 +703,15 @@ namespace TKSCHEDULEUOF
             // 20261023 防重入：前一次還沒跑完就略過這次
             if (timer4Running) return;
             timer4Running = true;
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 TIMER4_JOBS();
+                sw.Stop();
+                if (sw.Elapsed.TotalSeconds >= 30)
+                {
+                    WRITELOG("timer4_Tick", "本次全部工作耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
             }
             catch (Exception ex)
             {
@@ -734,125 +725,110 @@ namespace TKSCHEDULEUOF
 
         private void TIMER4_JOBS()
         {
-            try
+            RUNJOB("ADD_MARKING_PLAN_PUR", () =>
             {
                 //行企請購轉採購
                 ADD_MARKING_PLAN_PUR();
-            }
-            catch { }
+            });
 
-            try
+            RUNJOB("UPDATE_BOMMJ_BOMMK", () =>
             {
                 //ERP-BOMI11.EBOM表
                 UPDATE_BOMMJ_BOMMK();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_UOF_GA1005_ATTACH_ID+UPDATE_UOF_QC1001_ATTACH_ID", () =>
             {
                 //更新附件 GA1005
                 UPDATE_UOF_GA1005_ATTACH_ID();
                 //更新附件 QC1001
                 UPDATE_UOF_QC1001_ATTACH_ID();
-            }
-            catch { }
+            });
 
-            try
+            RUNJOB("NEW_TO_TKRESEARCH_TB_PROJECTS_PRODUCTS", () =>
             {
                 //2001.產品開發+包裝設計申請單
                 NEW_TO_TKRESEARCH_TB_PROJECTS_PRODUCTS();
-            }
-            catch { }           
+            });           
 
-            try
+            RUNJOB("UPDATE_COPTA_COPTB", () =>
             {
                 //TKUOF.TRIGGER.COPTAB.EndFormTrigger
                 //ERP-COPTAB報價單簽核
 
                 UPDATE_COPTA_COPTB();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_COPTC_COPTD", () =>
             {
                 //TKUOF.TRIGGER.COPTCD.EndFormTrigger
                 //ERP-COPTCD訂單主管簽核
 
                 UPDATE_COPTC_COPTD();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_COPTE_COPTF", () =>
             {
                 //TKUOF.TRIGGER.COPTEF.EndFormTrigger
                 //ERP-COPTEF訂單變更主管簽核
 
                 UPDATE_COPTE_COPTF();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("ADD_TKRESEARCH_TBSAMPLE", () =>
             {
                 //TKUOF.TRIGGER.DEVSAMPLE.EndFormTrigger
                 //1004.無品號試吃製作申請單
                 //將1004.無品號試吃製作申請單轉到TKRESEARCH_TBSAMPLE中
 
                 ADD_TKRESEARCH_TBSAMPLE();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_PURTA_PORTB", () =>
             {
                 //TKUOF.TRIGGER.PURTAB.EndFormTrigger
                 //ERP-PURTAB-請購單申請V2
 
                 UPDATE_PURTA_PORTB();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_PURTA_PURTB_CHANGE", () =>
             {
                 //TKUOF.TRIGGER.PURTABCHANGE.EndFormTrigger
                 //PUR20.請購單變更單
 
                 UPDATE_PURTA_PURTB_CHANGE();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_PURTC_PURTD", () =>
             {
                 //ERP-PURTCPURTD採購單簽核
                 //TKUOF.TRIGGER.PURTCPURTD.EndFormTrigger
 
                 UPDATE_PURTC_PURTD();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_PURTE_PURTF", () =>
             {
                 //ERP-PURTEPURTF採購變更單簽核
                 //TKUOF.TRIGGER.PURTEPURTF.EndFormTrigger
 
                 UPDATE_PURTE_PURTF();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_PURTL_PURTM_PURTN", () =>
             {
                 //ERP-PURTLPURTMPURTN採購核價單
                 //TKUOF.TRIGGER.PURTLPURTMPURTN.EndFormTrigger
 
                 UPDATE_PURTL_PURTM_PURTN();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_INVTB_QC_CHECKS", () =>
             {
                  //PURA1.客供進貨-進貨品質驗收單
                 //ERP-QCINVTAINVTB-QC客供單進貨檢驗
                 //TKUOF.TRIGGER.QCINVTAINVTB.EndFormTrigger
 
                 UPDATE_INVTB_QC_CHECKS();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_PURTH_QC_CHECKS", () =>
             {
                 //ERP-QCPURTGPURTH品保檢驗進貨單明細
                 //TKUOF.TRIGGER.QCPURTGPURTH.EndFormTrigger
 
                 UPDATE_PURTH_QC_CHECKS();
-            }
-            catch { }
+            });
        
            
 
@@ -869,9 +845,15 @@ namespace TKSCHEDULEUOF
             // 20261023 防重入：前一次還沒跑完就略過這次
             if (timer5Running) return;
             timer5Running = true;
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 TIMER5_JOBS();
+                sw.Stop();
+                if (sw.Elapsed.TotalSeconds >= 30)
+                {
+                    WRITELOG("timer5_Tick", "本次全部工作耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
             }
             catch (Exception ex)
             {
@@ -885,7 +867,7 @@ namespace TKSCHEDULEUOF
 
         private void TIMER5_JOBS()
         {
-            try
+            RUNJOB("ADD_2001_TO1004+ADD_2001_TO1008", () =>
             {
                 //2001.產品開發轉試吃單
                 //2001.產品開發轉試吃單>1004.無品號試吃製作申請單
@@ -893,52 +875,45 @@ namespace TKSCHEDULEUOF
                 //2001.產品開發轉試吃單>1008.無品號-烘培試吃製作申請單
                 ADD_2001_TO1008();
 
-            }
-            catch { }
-            try
+            });
+            RUNJOB("ADD_UOF_FORM_GRAFFIRS_1005_GG004_ALL", () =>
             {
                 //把UOF的1003.雜項請購單，在核單後，轉到UOF的 	1005.雜項採購單
                 //將請購單，分品項都各自建立1張採購單給總務
                 string DEFAUL_NAME = "王嘩芝";
                 ADD_UOF_FORM_GRAFFIRS_1005_GG004_ALL(DEFAUL_NAME);
 
-            }
-            catch { }
-            try
+            });
+            RUNJOB("ADDUOFQCINVTAINVTB_AGAIN_APPLY", () =>
             {
                 //客供重起單
                 ADDUOFQCINVTAINVTB_AGAIN_APPLY();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("NEWPUR_MOCTH_MOCTI_AGAIN_APPLY", () =>
             {
                 //託外進貨重起單
                 NEWPUR_MOCTH_MOCTI_AGAIN_APPLY();
 
-            }
-            catch { }
-            try
+            });
+            RUNJOB("NEWPURTGPURTH_AGAIN_APPLY", () =>
             {
                 //(重發)ERP進貨>轉入UOF
                 //因為UOF從資料庫起單，有時會因UOF排程失敗，所以每1小時檢查起單失敗的進貨單，重發
                 //更新UDF01=Y，就可以用  NEWPURTGPURTH() 重新起單
                 NEWPURTGPURTH_AGAIN_APPLY();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("UPDATE_TB_PROJECTS_PRODUCTS_DESIGNER", () =>
             {
                 //更新 2001A.產品開發+包裝設計申請單(行企專用)
                 UPDATE_TB_PROJECTS_PRODUCTS_DESIGNER();
-            }
-            catch { }
-            try
+            });
+            RUNJOB("ADD_UOF_FORM_2001A_TB_PROJECTS_PRODUCTS", () =>
             {
                 //2001A.產品開發+包裝設計申請單(行企專用)
                 //原始來源=2001.產品開發+包裝設計申請單
                 //當行企主管必需，先指定「指定設計人員(由行企主管指定)」
                 ADD_UOF_FORM_2001A_TB_PROJECTS_PRODUCTS();
-            }
-            catch { }
+            });
         }
 
         /// <summary>
@@ -952,9 +927,15 @@ namespace TKSCHEDULEUOF
             // 20261023 防重入：前一次還沒跑完就略過這次
             if (timer6Running) return;
             timer6Running = true;
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 TIMER6_JOBS();
+                sw.Stop();
+                if (sw.Elapsed.TotalSeconds >= 30)
+                {
+                    WRITELOG("timer6_Tick", "本次全部工作耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
             }
             catch (Exception ex)
             {
@@ -1011,6 +992,62 @@ namespace TKSCHEDULEUOF
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// 20261023 執行單一排程工作並記錄：
+        /// 1. 發生錯誤一定寫 Log
+        /// 2. 執行時間 >= LOG_SLOW_JOB_SECONDS 秒才寫耗時(避免每分鐘的工作把 Log 塞爆)
+        /// 3. alwaysLog=true 時一律寫開始/結束(每日定時工作用)
+        /// 某個工作失敗不影響後面的工作
+        /// </summary>
+        private void RUNJOB(string jobName, Action action, bool alwaysLog = false)
+        {
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                if (alwaysLog)
+                {
+                    WRITELOG(jobName, "開始");
+                }
+                action();
+                sw.Stop();
+                if (alwaysLog || sw.Elapsed.TotalSeconds >= LOG_SLOW_JOB_SECONDS)
+                {
+                    WRITELOG(jobName, "完成，耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒");
+                }
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                WRITELOG(jobName, "失敗，耗時 " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒，錯誤：" + ex.ToString());
+            }
+        }
+
+        /// <summary>
+        /// 20261023 刪除超過 LOG_KEEP_DAYS 天的 Log 檔
+        /// </summary>
+        private void CLEAN_OLD_LOGS()
+        {
+            try
+            {
+                string dir = Path.Combine(Application.StartupPath, "LOG");
+                if (!Directory.Exists(dir))
+                {
+                    return;
+                }
+                foreach (string file in Directory.GetFiles(dir, "FrmSCHEDULE_*.log"))
+                {
+                    if (File.GetLastWriteTime(file) < DateTime.Now.AddDays(-LOG_KEEP_DAYS))
+                    {
+                        File.Delete(file);
+                    }
+                }
+            }
+            catch
+            {
+                // 清 Log 失敗不可影響排程
+            }
         }
 
         /// <summary>
