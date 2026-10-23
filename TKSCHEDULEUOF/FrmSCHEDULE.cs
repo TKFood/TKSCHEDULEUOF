@@ -27,6 +27,20 @@ namespace TKSCHEDULEUOF
     {
         // 1. 在 Form 類別層級宣告一個變數，用來紀錄最後執行的日期
         private string lastRunDate_timer3 = "";
+        // 20261023 排程優化：每日定時工作的最後執行日期
+        private string lastRunDate_timer1 = "";
+        private string lastRunDate_timer6 = "";
+        // 每日定時工作的容許執行時間窗(分鐘)：指定時間後 N 分鐘內若尚未執行，仍會補執行
+        private const int DAILY_RUN_WINDOW_MINUTES = 30;
+        // 防止同一個 Timer 在前一次還沒跑完時重複進入
+        private bool timer1Running = false;
+        private bool timer2Running = false;
+        private bool timer3Running = false;
+        private bool timer4Running = false;
+        private bool timer5Running = false;
+        private bool timer6Running = false;
+        // 寫 Log 用的鎖
+        private static readonly object LOG_LOCK = new object();
         int TIMEOUT_LIMITS = 240;      
 
         //測試ID = "";
@@ -139,6 +153,25 @@ namespace TKSCHEDULEUOF
         /// <param name="e"></param>
         private void timer1_Tick(object sender, EventArgs e)
         {
+            // 20261023 防重入：前一次還沒跑完就略過這次
+            if (timer1Running) return;
+            timer1Running = true;
+            try
+            {
+                TIMER1_JOBS();
+            }
+            catch (Exception ex)
+            {
+                WRITELOG("timer1_Tick", ex);
+            }
+            finally
+            {
+                timer1Running = false;
+            }
+        }
+
+        private void TIMER1_JOBS()
+        {
             //每天執行1次
 
             label2.Text = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss");
@@ -151,7 +184,8 @@ namespace TKSCHEDULEUOF
             string date = "1";
 
 
-            if (RUNTIME.Equals(HHmm))
+            // 20261023 改為：已過指定時間(容許時間窗內)且今天尚未執行，避免剛好錯過那一分鐘就整天沒跑
+            if (SHOULD_RUN_DAILY(HHmm, ref lastRunDate_timer1))
             {
                 try
                 {
@@ -184,13 +218,28 @@ namespace TKSCHEDULEUOF
         /// <param name="e"></param>
         private void timer2_Tick(object sender, EventArgs e)
         {
+            // 20261023 防重入：前一次還沒跑完就略過這次
+            if (timer2Running) return;
+            timer2Running = true;
+            try
+            {
+                TIMER2_JOBS();
+            }
+            catch (Exception ex)
+            {
+                WRITELOG("timer2_Tick", ex);
+            }
+            finally
+            {
+                timer2Running = false;
+            }
+        }
+
+        private void TIMER2_JOBS()
+        {
             //每天每分鐘執行1次
 
-            try
-            {               
-                UPDATE_COPTD_UDF01();
-            }
-            catch { }
+            // 20261023 移除重複呼叫 UPDATE_COPTD_UDF01()，下方已執行一次
 
             try
             {
@@ -552,15 +601,34 @@ namespace TKSCHEDULEUOF
         /// <param name="e"></param>
         private void timer3_Tick(object sender, EventArgs e)
         {
+            // 20261023 防重入：前一次還沒跑完就略過這次
+            if (timer3Running) return;
+            timer3Running = true;
+            try
+            {
+                TIMER3_JOBS();
+            }
+            catch (Exception ex)
+            {
+                WRITELOG("timer3_Tick", ex);
+            }
+            finally
+            {
+                timer3Running = false;
+            }
+        }
+
+        private void TIMER3_JOBS()
+        {
             string today = DateTime.Now.ToString("yyyyMMdd"); // 今天的日期
             string RUNTIME = DateTime.Now.ToString("HHmm");
             string HHmm = "0750";
 
             // 2. 條件加上：時間必須是 07:50 且 今天「還沒執行過」
-            if (RUNTIME.Equals(HHmm) && lastRunDate_timer3 != today)
+            // 20261023 改為：已過指定時間(容許時間窗內)且今天尚未執行
+            if (SHOULD_RUN_DAILY(HHmm, ref lastRunDate_timer3))
             {
-                // 3. 立即更新最後執行日期，防止 Timer 再次進入觸發
-                lastRunDate_timer3 = today;
+                // 最後執行日期已在 SHOULD_RUN_DAILY 內更新
 
                 try
                 {
@@ -647,11 +715,25 @@ namespace TKSCHEDULEUOF
         /// <param name="e"></param>
         private void timer4_Tick(object sender, EventArgs e)
         {
+            // 20261023 防重入：前一次還沒跑完就略過這次
+            if (timer4Running) return;
+            timer4Running = true;
             try
             {
-
+                TIMER4_JOBS();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                WRITELOG("timer4_Tick", ex);
+            }
+            finally
+            {
+                timer4Running = false;
+            }
+        }
+
+        private void TIMER4_JOBS()
+        {
             try
             {
                 //行企請購轉採購
@@ -784,11 +866,25 @@ namespace TKSCHEDULEUOF
         /// <param name="e"></param>
         private void timer5_Tick(object sender, EventArgs e)
         {
+            // 20261023 防重入：前一次還沒跑完就略過這次
+            if (timer5Running) return;
+            timer5Running = true;
             try
             {
-             
+                TIMER5_JOBS();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                WRITELOG("timer5_Tick", ex);
+            }
+            finally
+            {
+                timer5Running = false;
+            }
+        }
+
+        private void TIMER5_JOBS()
+        {
             try
             {
                 //2001.產品開發轉試吃單
@@ -853,10 +949,30 @@ namespace TKSCHEDULEUOF
         /// <param name="e"></param>
         private void timer6_Tick(object sender, EventArgs e)
         {
+            // 20261023 防重入：前一次還沒跑完就略過這次
+            if (timer6Running) return;
+            timer6Running = true;
+            try
+            {
+                TIMER6_JOBS();
+            }
+            catch (Exception ex)
+            {
+                WRITELOG("timer6_Tick", ex);
+            }
+            finally
+            {
+                timer6Running = false;
+            }
+        }
+
+        private void TIMER6_JOBS()
+        {
             string RUNTIME = DateTime.Now.ToString("HHmm");
             string HHmm = "0510";
 
-            if (RUNTIME.Equals(HHmm))
+            // 20261023 改為：已過指定時間(容許時間窗內)且今天尚未執行
+            if (SHOULD_RUN_DAILY(HHmm, ref lastRunDate_timer6))
             {                
                 try
                 {
@@ -869,10 +985,63 @@ namespace TKSCHEDULEUOF
                 catch { }
             }
 
-            Thread.Sleep(60000); // 暫停 1 分鐘 (60000 毫秒)
+            // 20261023 移除 Thread.Sleep(60000)：會卡住 UI 執行緒 1 分鐘，連帶延誤其他 Timer
         }
 
         #region FUNCTION
+
+        /// <summary>
+        /// 20261023 每日定時工作判斷：
+        /// 現在時間已過指定時間 hhmm，且在容許時間窗內，且今天尚未執行過 → 回傳 true 並記錄今天已執行
+        /// </summary>
+        private bool SHOULD_RUN_DAILY(string hhmm, ref string lastRunDate)
+        {
+            DateTime now = DateTime.Now;
+            string today = now.ToString("yyyyMMdd");
+            if (lastRunDate == today)
+            {
+                return false;
+            }
+
+            DateTime target = DateTime.ParseExact(today + hhmm, "yyyyMMddHHmm", System.Globalization.CultureInfo.InvariantCulture);
+            if (now >= target && now < target.AddMinutes(DAILY_RUN_WINDOW_MINUTES))
+            {
+                lastRunDate = today;
+                WRITELOG("SHOULD_RUN_DAILY", "執行每日排程 " + hhmm);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 20261023 寫 Log：程式目錄\LOG\FrmSCHEDULE_yyyyMMdd.log
+        /// </summary>
+        public void WRITELOG(string source, Exception ex)
+        {
+            WRITELOG(source, "錯誤：" + (ex == null ? "" : ex.ToString()));
+        }
+
+        public void WRITELOG(string source, string message)
+        {
+            try
+            {
+                string dir = Path.Combine(Application.StartupPath, "LOG");
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                string file = Path.Combine(dir, "FrmSCHEDULE_" + DateTime.Now.ToString("yyyyMMdd") + ".log");
+                string line = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss") + " [" + source + "] " + message + Environment.NewLine;
+                lock (LOG_LOCK)
+                {
+                    File.AppendAllText(file, line, Encoding.UTF8);
+                }
+            }
+            catch
+            {
+                // 寫 Log 失敗不可影響排程
+            }
+        }
 
         public decimal SEARCHBASELIMITHRS(string id)
         {
@@ -1552,7 +1721,8 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 錯誤處理，例如寫Log或顯示錯誤訊息
-                MessageBox.Show("執行失敗：" + ex.Message);
+                // 20261023 排程中不可跳出視窗(會卡住整支排程)，改寫 Log
+                WRITELOG("ADDTOUOFTB_EIP_SCH_MEMO_PUR", ex);
             }
         }
 
@@ -1664,7 +1834,8 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 錯誤處理，例如寫Log或顯示錯誤訊息
-                MessageBox.Show("執行失敗：" + ex.Message);
+                // 20261023 排程中不可跳出視窗(會卡住整支排程)，改寫 Log
+                WRITELOG("ADDTOUOFTB_EIP_SCH_MEMO_COP", ex);
             }
 
             //國外訂單
@@ -1717,7 +1888,8 @@ namespace TKSCHEDULEUOF
             catch (Exception ex)
             {
                 // 錯誤處理，例如寫Log或顯示錯誤訊息
-                MessageBox.Show("執行失敗：" + ex.Message);
+                // 20261023 排程中不可跳出視窗(會卡住整支排程)，改寫 Log
+                WRITELOG("ADDTOUOFTB_EIP_SCH_MEMO_COP", ex);
             }
         }
 
@@ -13343,7 +13515,8 @@ namespace TKSCHEDULEUOF
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"發生錯誤：{ex.Message}");
+                // 20261023 排程中不可跳出視窗(會卡住整支排程)，改寫 Log
+                WRITELOG("ADD_TO_TKGAFFAIRS_BUYITEMREPORTS", ex);
             }
         }
 
