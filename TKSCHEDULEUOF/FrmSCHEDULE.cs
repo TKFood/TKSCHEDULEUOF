@@ -22734,25 +22734,6 @@ public void ADD_NEW_TO_TKMK_TBSTOREDAILY_MORNING(
 
                                 INSERT INTO [TKPUR].[dbo].[PURVERSIONSNUMS]
                                 (
-                                    [NAMES],[BACKMONEYS],[ISCLOSE],[PAYKINDS],[CREATEDATES],[COMMENTS]
-                                )
-                                SELECT 
-                                    TD005 AS NAMES,
-                                    TD011 AS BACKMONEYS,
-                                    'N' AS ISCLOSE,
-                                    '版費' AS PAYKINDS,
-                                    TD012 AS CREATEDATES,
-                                    CONVERT(NVARCHAR, CONVERT(INT, TD008)) + TD009 + ' ' + TD014 AS COMMENTS
-                                FROM [TK].dbo.PURTC, [TK].dbo.PURTD
-                                WHERE TC001 = TD001 AND TC002 = TD002
-                                  AND TD004 IN ('299990001','299990007')
-                                  AND TC014='Y'
-                                  AND TD005 NOT LIKE '%預付%'
-                                  AND TD005 NOT IN (SELECT [NAMES] FROM [TKPUR].[dbo].[PURVERSIONSNUMS]) 
-                                ORDER BY TD005, TD012;
-
-                                INSERT INTO [TKPUR].[dbo].[PURVERSIONSNUMS]
-                                (
                                     [NAMES],[BACKMONEYS],[ISCLOSE],[PAYKINDS],[CREATEDATES],[COMMENTS],[MB001],[MB002],[TOTALNUMS]
                                 )
                                 SELECT 
@@ -22767,7 +22748,7 @@ public void ADD_NEW_TO_TKMK_TBSTOREDAILY_MORNING(
                                     TD015 AS TOTALNUMS
                                 FROM [TK].dbo.PURTC, [TK].dbo.PURTD
                                 WHERE TC001 = TD001 AND TC002 = TD002
-                                  AND (TD014 LIKE '%美工%' OR TD014 LIKE '%改版%')
+                                  AND TD014 LIKE '%改版%'
                                   AND TC014='Y'
                                   AND TD005 NOT IN (SELECT [NAMES] FROM [TKPUR].[dbo].[PURVERSIONSNUMS]) 
                                 ORDER BY TD005, TD012;
