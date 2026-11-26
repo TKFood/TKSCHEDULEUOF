@@ -31094,42 +31094,48 @@ public void UPDATE_PURTE_PURTF()
 
                 // 2. SQL 查詢字串
                 sbSql.Clear();
-                sbSql.Append(@"
-                            SELECT 
-                                INVMB.CREATOR
-                                ,CONVERT(NVARCHAR, DATEADD(DAY, -1, GETDATE()), 112) AS 'CREATE_DATE'
-                                ,MB001 AS '品號'
-                                ,MB002 AS '品名'
-                                ,MB003 AS '規格'
-                                ,MB004 AS '庫存單位'
-                                ,MB046 AS '標準進價' 
-                                ,MB047 AS '標準售價'
-                                ,MB051 AS '零售價'
-                                ,MB052 AS '零售價含稅'
-                                ,MB053 AS 'IP價格'
-                                ,MB054 AS 'DM價格'
-                                ,MB055 AS '通路售價' 
-                                ,MB056 AS '售價定價四'
-                                ,MB069 AS '售價定價五'
-                                ,MB070 AS '售價定價六'
-                                ,INVMB.UDF04 AS '品號目的'
-                                ,MA1.MA003 AS '會計類別'
-                                ,CONVERT(NVARCHAR,MB023) + (CASE WHEN MB198='1' THEN '天' WHEN MB198='2' THEN '月' WHEN MB198='3' THEN '年' END) AS '效期'
-                                ,MA2.MA003 AS '產地'
-                                ,CONVERT(NVARCHAR,MB039) + ' ' + MB004 AS 'MOQ'
-                                ,CONVERT(NVARCHAR,MB023) + (CASE WHEN MB198='1' THEN '天' WHEN MB198='2' THEN '月' WHEN MB198='3' THEN '年' END) AS '保存期限'
-                                ,[TB_EB_USER].USER_GUID 	
-                                ,(SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=INVMB.CREATOR) AS 'MV002'
-                                ,GROUP_ID AS 'GROUP_ID'
-                                ,TITLE_ID AS 'TITLE_ID'
-                                ,MB009 AS '商品描述'
-                            FROM [TK].dbo.INVMB WITH(NOLOCK)
-                            -- 注意: 跨伺服器查詢，確保 [192.168.1.223].[UOF] 是可用的連結伺服器或完整路徑
-                            LEFT JOIN [192.168.1.223].[UOF].[dbo].[TB_EB_USER] ON [TB_EB_USER].ACCOUNT = INVMB.CREATOR COLLATE Chinese_Taiwan_Stroke_BIN
-                            LEFT JOIN [192.168.1.223].[UOF].[dbo].[TB_EB_EMPL_DEP] ON [TB_EB_EMPL_DEP].USER_GUID = [TB_EB_USER].USER_GUID AND ORDERS='0'
-                            LEFT JOIN [TK].dbo.INVMA MA1 WITH(NOLOCK) ON MA1.MA001='1' AND MA1.MA002 = MB005
-                            LEFT JOIN [TK].dbo.INVMA MA2 WITH(NOLOCK) ON MA2.MA001='7' AND MA2.MA002 = MB113
-                            WHERE MB001 = @MB001; -- **** 優化：使用參數化查詢 ****
+                sbSql.Append(@"                            
+                                SELECT 
+                                    INVMB.CREATOR
+                                    ,CONVERT(NVARCHAR, DATEADD(DAY, -1, GETDATE()), 112) AS 'CREATE_DATE'
+                                    ,INVMB.MB001 AS '品號'
+                                    ,MB002 AS '品名'
+                                    ,MB003 AS '規格'
+                                    ,MB004 AS '庫存單位'
+                                    ,MB046 AS '標準進價' 
+                                    ,MB047 AS '標準售價'
+                                    ,MB051 AS '零售價'
+                                    ,MB052 AS '零售價含稅'
+                                    ,MB053 AS 'IP價格'
+                                    ,MB054 AS 'DM價格'
+                                    ,MB055 AS '通路售價' 
+                                    ,MB056 AS '售價定價四'
+                                    ,MB069 AS '售價定價五'
+                                    ,MB070 AS '售價定價六'
+                                    ,INVMB.UDF04 AS '品號目的'
+                                    ,MA1.MA003 AS '會計類別'
+                                    ,CONVERT(NVARCHAR,MB023) + (CASE WHEN MB198='1' THEN '天' WHEN MB198='2' THEN '月' WHEN MB198='3' THEN '年' END) AS '效期'
+                                    ,MA2.MA003 AS '產地'
+                                    ,CONVERT(NVARCHAR,MB039) + ' ' + MB004 AS 'MOQ'
+                                    ,CONVERT(NVARCHAR,MB023) + (CASE WHEN MB198='1' THEN '天' WHEN MB198='2' THEN '月' WHEN MB198='3' THEN '年' END) AS '保存期限'
+                                    ,[TB_EB_USER].USER_GUID 	
+                                    ,(SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=INVMB.CREATOR) AS 'MV002'
+                                    ,GROUP_ID AS 'GROUP_ID'
+                                    ,TITLE_ID AS 'TITLE_ID'
+                                    ,MB009 AS '商品描述'
+                                    ,PACKAGE_SPEC AS '外包裝及驗收標準'
+                                    ,PRODUCT_APPEARANCE AS '產品外觀'
+                                    ,COLOR AS '色澤'
+                                    ,FLAVOR AS '風味'
+                                    ,BATCHNO AS '產品批號'
+                                FROM [TK].dbo.INVMB WITH(NOLOCK)
+                                -- 注意: 跨伺服器查詢，確保 [192.168.1.223].[UOF] 是可用的連結伺服器或完整路徑
+                                LEFT JOIN [192.168.1.223].[UOF].[dbo].[TB_EB_USER] ON [TB_EB_USER].ACCOUNT = INVMB.CREATOR COLLATE Chinese_Taiwan_Stroke_BIN
+                                LEFT JOIN [192.168.1.223].[UOF].[dbo].[TB_EB_EMPL_DEP] ON [TB_EB_EMPL_DEP].USER_GUID = [TB_EB_USER].USER_GUID AND ORDERS='0'
+                                LEFT JOIN [TK].dbo.INVMA MA1 WITH(NOLOCK) ON MA1.MA001='1' AND MA1.MA002 = MB005
+                                LEFT JOIN [TK].dbo.INVMA MA2 WITH(NOLOCK) ON MA2.MA001='7' AND MA2.MA002 = MB113
+                                LEFT JOIN [TKRESEARCH].[dbo].[TB_ORIENTS_CHECKLISTS] ON [TB_ORIENTS_CHECKLISTS].MB001=INVMB.MB001
+                                WHERE INVMB.MB001 =@MB001
                         ");
                 string sqlQuery = sbSql.ToString();
 
@@ -32791,7 +32797,39 @@ public void UPDATE_PURTE_PURTF()
             FieldItem.SetAttribute("fillSiteId", "");
             FormFieldValue.AppendChild(FieldItem);
             //加入至members節點底下
-            
+
+            // 1. 定義換行符號的實體參考
+            string newLine2 = "\r\n ";
+            // 2. 收集所有需要串接的欄位值
+            List<string> values = new List<string>();
+            // 3. 逐一檢查欄位，如果值不為空或 null，則加入 List
+            //    使用 ?.ToString() 和 null 檢查來處理可能的 DBNull 或 null
+            string value1 = DT.Rows[0]["外包裝及驗收標準"]?.ToString();
+            if (!string.IsNullOrEmpty(value1)) values.Add("外包裝及驗收標準:" + value1);
+            string value2 = DT.Rows[0]["產品外觀"]?.ToString();
+            if (!string.IsNullOrEmpty(value2)) values.Add("產品外觀:" + value2);
+            string value3 = DT.Rows[0]["色澤"]?.ToString();
+            if (!string.IsNullOrEmpty(value3)) values.Add("色澤:" + value3);
+            string value4 = DT.Rows[0]["風味"]?.ToString();
+            if (!string.IsNullOrEmpty(value4)) values.Add("風味:" + value4);
+            string value5 = DT.Rows[0]["產品批號"]?.ToString();
+            if (!string.IsNullOrEmpty(value5)) values.Add("產品批號:" + value5);
+            // 5. 使用 String.Join()，只在 List 中的有效項目之間插入換行符號
+            string finalFieldValue = string.Join(newLine2, values);
+            //建立節點FieldItem
+            //MB023	
+            FieldItem = xmlDoc.CreateElement("FieldItem");
+            FieldItem.SetAttribute("fieldId", "SPEC");
+            FieldItem.SetAttribute("fieldValue", finalFieldValue);
+            FieldItem.SetAttribute("realValue", "");
+            FieldItem.SetAttribute("enableSearch", "True");
+            FieldItem.SetAttribute("fillerName", fillerName);
+            FieldItem.SetAttribute("fillerUserGuid", fillerUserGuid);
+            FieldItem.SetAttribute("fillerAccount", account);
+            FieldItem.SetAttribute("fillSiteId", "");
+            FormFieldValue.AppendChild(FieldItem);
+            //加入至members節點底下
+
             ////用ADDTACK，直接啟動起單
 
             ////string connectionString = ConfigurationManager.ConnectionStrings["dbUOF"].ToString();
