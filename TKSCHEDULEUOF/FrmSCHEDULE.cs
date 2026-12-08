@@ -32842,10 +32842,17 @@ public void UPDATE_PURTE_PURTF()
 
             StringBuilder queryString = new StringBuilder();
 
-            queryString.AppendFormat(@" INSERT INTO [{0}].dbo.TB_WKF_EXTERNAL_TASK
+            // 20261208 防重複起單：同一個品號已經有 9003 的外部起單紀錄就不再新增
+            // (避免程式重開、手動按鈕、多開程式時，同一個品號收到好幾張 9003)
+            queryString.AppendFormat(@" IF NOT EXISTS (
+                                            SELECT 1 FROM [{0}].dbo.TB_WKF_EXTERNAL_TASK
+                                            WHERE EXTERNAL_FORM_NBR = @NBR
+                                            AND CONVERT(NVARCHAR(MAX), FORM_INFO) LIKE '%' + @FORMID + '%'
+                                        )
+                                        INSERT INTO [{0}].dbo.TB_WKF_EXTERNAL_TASK
                                          (EXTERNAL_TASK_ID,FORM_INFO,STATUS,EXTERNAL_FORM_NBR)
-                                        VALUES (NEWID(),@XML,2,'{1}')
-                                        ", DBNAME, EXTERNAL_FORM_NBR);
+                                        VALUES (NEWID(),@XML,2,@NBR)
+                                        ", DBNAME);
 
             try
             {
@@ -32854,10 +32861,17 @@ public void UPDATE_PURTE_PURTF()
 
                     SqlCommand command = new SqlCommand(queryString.ToString(), connection);
                     command.Parameters.Add("@XML", SqlDbType.NVarChar).Value = Form.OuterXml;
+                    command.Parameters.Add("@NBR", SqlDbType.NVarChar).Value = EXTERNAL_FORM_NBR;
+                    command.Parameters.Add("@FORMID", SqlDbType.NVarChar).Value = "formVersionId=\"" + FORM_ID + "\"";
 
                     command.Connection.Open();
 
                     int count = command.ExecuteNonQuery();
+
+                    if (count <= 0)
+                    {
+                        WRITELOG("ADD_INVMB_NEW_9003_TB_WKF_EXTERNAL_TASK", "品號 " + EXTERNAL_FORM_NBR + " 已起單過 9003，略過");
+                    }
 
                     connection.Close();
                     connection.Dispose();
