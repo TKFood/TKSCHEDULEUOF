@@ -4292,7 +4292,20 @@ public DataTable SEARCHPURTAPURTB(string TA001, string TA002)
                                     ,(SELECT TOP 1 MV002 FROM [TK].dbo.CMSMV WHERE MV001=TC011) AS 'MV002'
                                     ,(SELECT TOP 1 MA002 FROM [TK].dbo.PURMA WHERE MA001=TC004) AS 'MA002'
                                     ,(SELECT ISNULL(SUM(LA005*LA011),0) FROM [TK].dbo.INVLA WITH(NOLOCK) WHERE LA001=TD004 AND LA009 IN ('20004','20006','20008','20019','20020')) AS SUMLA011
-                                    ,(SELECT TOP 1 CONVERT(NVARCHAR,TB005)+',需求日:'+CONVERT(NVARCHAR,TB011)+',數量:'+CONVERT(NVARCHAR,TB009)+' '+CONVERT(NVARCHAR,TB007) FROM  [TK].dbo.PURTB WHERE TB001=[PURTD].TD026 AND TB002=[PURTD].TD027 AND TB003=[PURTD].TD028) AS TB005
+                                    ,ISNULL((SELECT TOP 1 
+                                                CONVERT(NVARCHAR(200),ISNULL(TB005,''))
+                                                +',需求日:'+CONVERT(NVARCHAR(20),ISNULL(TB011,''))
+                                                +',數量:'+CONVERT(NVARCHAR(50),ISNULL(TB009,0))
+                                                +' '+CONVERT(NVARCHAR(20),ISNULL(TB007,''))
+                                                FROM [TK].dbo.PURTB 
+                                                WHERE TB001=[PURTD].TD026 AND TB002=[PURTD].TD027 AND TB003=[PURTD].TD028),'')
+                                    + ISNULL((SELECT TOP 1 
+                                                CONVERT(NVARCHAR(200),ISNULL(TA034,''))
+                                                +',需求日:'+CONVERT(NVARCHAR(20),ISNULL(TA010,''))
+                                                +',數量:'+CONVERT(NVARCHAR(50),ISNULL(TA015,0))
+                                                +' '+CONVERT(NVARCHAR(20),ISNULL(TA007,''))
+                                                FROM [TK].dbo.MOCTA 
+                                                WHERE TA001=[PURTD].TD026 AND TA002=[PURTD].TD027),'') AS TB005
                                     ,PACKAGE_SPEC AS '外包裝及驗收標準'
                                     ,PRODUCT_APPEARANCE AS '產品外觀'
                                     ,COLOR AS '色澤'
